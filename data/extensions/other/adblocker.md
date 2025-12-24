@@ -1,0 +1,3 @@
+# AdBlocker
+Посилання на AdBlocker: https://chromewebstore.google.com/detail/adblock-%E2%80%94-block-ads-acros/gighmmpiobklfepjocnamgkkbiglidom?hl=uk.
+AdBlocker це розширення для браузера, які блокують рекламу на веб-сторінках (прибирають банери, спливаючі вікна, відеорекламу та рекламні оголошення у соцмережах). Якщо якийсь сайт не відкривається або працює некоректно, спробуйте вимкнути ці блокери. Якщо працюєте з базою клієнта їх також обов'язково треба виключати. Посилання на AdBlocker: https://chromewebstore.google.com/detail/adblock-%E2%80%94-block-ads-acros/gighmmpiobklfepjocnamgkkbiglidom?hl=uk.

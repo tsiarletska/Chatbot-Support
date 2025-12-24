@@ -1,0 +1,3 @@
+# Linkclump Plus
+Посилання на Linkclump Plus: https://chromewebstore.google.com/detail/linkclump-plus/ainlglbojoodfdbndbfofojhmjbmelmm?hl=uk.
+Linkclump Plus це розширення для браузера, яке дозволяє відкривати, копіювати або завантажувати декілька посилань одночасно. Затискається кнопка Z і лівою кнопкою мишки обводиш всі сайти в гугл, які треба одночасно відкрити. Посилання на Linkclump Plus: https://chromewebstore.google.com/detail/linkclump-plus/ainlglbojoodfdbndbfofojhmjbmelmm?hl=uk.

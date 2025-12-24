@@ -1,0 +1,3 @@
+# Grammarly
+Посилання на Grammarly: https://chromewebstore.google.com/detail/grammarly-ai-writing-assi/kbfnbcaeplbcioakkpcpgfkobkghlhen?hl=uk.
+Grammarly це онлайн-редактор і розширення для браузера Google Chrome. Справжній must-have для написання текстів: він підсвічує помилки та допомагає покращити грамотність. Рекомендується набирати текст у Google Translate, щоб Grammarly працював коректно та перевіряв написане. Посилання на Grammarly: https://chromewebstore.google.com/detail/grammarly-ai-writing-assi/kbfnbcaeplbcioakkpcpgfkobkghlhen?hl=uk.

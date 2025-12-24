@@ -1,0 +1,3 @@
+# Visited Links Marker
+Посилання на Visited Links Marker:https://chromewebstore.google.com/detail/visited-links-marker/nnkhkkkcmkcncmpigbhnlnblcmafjchm?hl=uk.
+Visited Links Marker це розширення для браузера, яке допомагає позначати та виділяти вже відвідані посилання на веб-сторінках. Посилання, які були відкриті світяться іншим кольором. Посилання на Visited Links Marker:https://chromewebstore.google.com/detail/visited-links-marker/nnkhkkkcmkcncmpigbhnlnblcmafjchm?hl=uk.

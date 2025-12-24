@@ -1,0 +1,3 @@
+# Language Tool
+Посилання на Language Tool: https://chromewebstore.google.com/detail/oldceeleldhonbafppcapldpdifcinji?utm_source=item-share-cb.
+Language Tool це розщирення для браузера Google Chrome, а також веб-сайт, за допомогою якого можна переряти правопис та граматику англійських та українських текстів. Посилання на Language Tool: https://chromewebstore.google.com/detail/oldceeleldhonbafppcapldpdifcinji?utm_source=item-share-cb.
