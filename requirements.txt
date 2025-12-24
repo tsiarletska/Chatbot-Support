@@ -1,0 +1,33 @@
+# Python Telegram Bot
+python-telegram-bot==20.7
+
+# Environment variables
+python-dotenv==1.0.0
+
+# LlamaIndex & Google (Versions removed to let pip resolve conflicts)
+llama-index-core
+llama-index-llms-gemini
+llama-index-embeddings-gemini
+llama-index-readers-file
+llama-index-vector-stores-pinecone
+# google-generativeai
+google-genai
+
+# Pinecone
+pinecone-client
+
+# Parsing & PDF
+llama-parse
+pdfplumber
+
+# Helpers
+numpy
+pandas
+tenacity
+tiktoken
+
+
+gspread
+google-auth>=2.15.0,<2.42.0
+google-auth-oauthlib
+google-auth-httplib2
