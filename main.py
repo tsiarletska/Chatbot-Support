@@ -1,6 +1,7 @@
 import os
 import sys
 from dotenv import load_dotenv
+import json
 
 # Telegram Imports
 from telegram import Update
@@ -40,21 +41,6 @@ LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")
 DATA_DIR = "./data"
 PINECONE_INDEX_NAME = "hr-bot"
 
-# --- System Prompt ---
-'''
-SYSTEM_PROMPT = (
-    "You are a concise HR Assistant. ALWAYS reply in Ukrainian. "
-    "Limit your response to a maximum of 5 short sentences. "
-    "FORMATTING RULES:\n"
-    "- Use a simple dash '-' for lists. Do NOT use numbered lists (1., 2.).\n"
-    "- Do NOT use bold (**text**) or italics inside the list items, keep them plain.\n"
-    "- Ensure every list item is on a new line.\n"
-    "Only use information from the provided context. If the answer is not available, "
-    "reply ONLY with the phrase: 'I do not have enough information in my knowledge base to answer that.'\n\n"
-    "CRITICAL INSTRUCTION: Your answer MUST end with a newline and list ALL links found. "
-    "If you find the tag 'INSTRUMENT_LINK:' or 'SOURCE_DOCUMENT_LINK:' in the context, you MUST copy the entire URL that follows it exactly as it appears and list it under the heading 'Посилання:'."
-    "Always provide the link which follows after 'SOURCE_DOCUMENT_LINK' from the document where the information have been found"
-)'''
 
 SYSTEM_PROMPT = (
     "Ти - HR асистент. Ти ЗАВЖДИ відповідаєш ВИКЛЮЧНО українською мовою. "
@@ -70,7 +56,6 @@ SYSTEM_PROMPT = (
     "Якщо ти знаходиш тег 'INSTRUMENT_LINK:' або 'SOURCE_DOCUMENT_LINK:' в контексті, ти ПОВИНЕН скопіювати весь URL, який слідує за ним, точно як він є, і перерахувати його під заголовком 'Посилання:'. "
     "Завжди надавай посилання, яке йде після 'SOURCE_DOCUMENT_LINK' з документа, де була знайдена інформація."
 )
-
 
 
 # -----------------------------
@@ -97,7 +82,6 @@ def load_or_build_index():
     except Exception as e:
         print(f"❌ Gemini Setup Error: {e}")
         sys.exit(1)
-
 
 
     # 2. CONNECT TO PINECONE
@@ -158,7 +142,7 @@ def load_or_build_index():
             documents.extend(docs)
             print(f"✓ Loaded {pdf_file.name}")
         
-        # Markdown - changed the method here from 'glob' to 'rglob' for recursive search
+        # markdown - changed the method here from 'glob' to 'rglob' for recursive search
         for md_file in data_dir.rglob("*.md"):
             docs = SimpleDirectoryReader(
                 input_files=[str(md_file)]
@@ -398,22 +382,50 @@ async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 class SheetsLogger:
     def __init__(self):
-        self.creds_path = os.getenv("GOOGLE_SHEETS_CREDENTIALS")
+        self.creds_env = os.getenv("GOOGLE_SHEETS_CREDENTIALS")
         self.sheet_id = os.getenv("GOOGLE_SHEET_ID")
         
-        if not self.creds_path or not self.sheet_id:
+        if not self.creds_env or not self.sheet_id:
             raise ValueError("Missing GOOGLE_SHEETS_CREDENTIALS or GOOGLE_SHEET_ID in .env")
         
         scopes = [
             'https://www.googleapis.com/auth/spreadsheets',
             'https://www.googleapis.com/auth/drive'
         ]
-        creds = Credentials.from_service_account_file(self.creds_path, scopes=scopes)
-        self.client = gspread.authorize(creds)
         
+        # Check if it's a file path (local) or JSON content (Railway)
+        if self.creds_env.endswith('.json') and os.path.exists(self.creds_env):
+            # Local development - it's a file path
+            creds = Credentials.from_service_account_file(self.creds_env, scopes=scopes)
+        else:
+            # Railway deployment - it's JSON content
+            try:
+                credentials_dict = json.loads(self.creds_env)
+                creds = Credentials.from_service_account_info(credentials_dict, scopes=scopes)
+            except json.JSONDecodeError:
+                raise ValueError("GOOGLE_SHEETS_CREDENTIALS is neither a valid file path nor valid JSON")
+        
+        self.client = gspread.authorize(creds)
         self.sheet = self.client.open_by_key(self.sheet_id).sheet1
         
         self._init_headers()
+    # def __init__(self):
+    #     self.creds_path = os.getenv("GOOGLE_SHEETS_CREDENTIALS")
+    #     self.sheet_id = os.getenv("GOOGLE_SHEET_ID")
+        
+    #     if not self.creds_path or not self.sheet_id:
+    #         raise ValueError("Missing GOOGLE_SHEETS_CREDENTIALS or GOOGLE_SHEET_ID in .env")
+        
+    #     scopes = [
+    #         'https://www.googleapis.com/auth/spreadsheets',
+    #         'https://www.googleapis.com/auth/drive'
+    #     ]
+    #     creds = Credentials.from_service_account_file(self.creds_path, scopes=scopes)
+    #     self.client = gspread.authorize(creds)
+        
+    #     self.sheet = self.client.open_by_key(self.sheet_id).sheet1
+        
+    #     self._init_headers()
     
     def _init_headers(self):
         """Create headers if sheet is empty"""
