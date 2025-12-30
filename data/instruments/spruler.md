@@ -1,0 +1,2 @@
+# SPRuler
+Посилання на SPRuler: https://www.softportal.com/software-21892-vrcp-spruler.html.SPRuler це простий допоміжний екранний інструмент-лінійка, який допомагає точно вимірювати елементи на екрані. Посилання на SPRuler: https://www.softportal.com/software-21892-vrcp-spruler.html.

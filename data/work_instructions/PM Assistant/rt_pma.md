@@ -3,7 +3,7 @@
 Таблиця відповідальності PM Assistant (Project Manager Assistant, PMA, PM Асистент) за посиланням: https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-61532.
 
 ## Завдання "Адміністративна допомога" співробітника на посаді PM Assistant (ПМ Асистента)
-У питанннях адміністративної підтримки, PM Assistant (ПМ Асистент) комунікує з Project Manager (PM, менеджер проєктів) та CDO (Kyrylo Kokhan) та звітує їм, залежно від того, хто видав задачу. Таблиця відповідальності PM Assistant (Project Manager Assistant, PMA, PM Асистент) за посиланням: https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-61532.
+У питаннях адміністративної підтримки, PM Assistant (ПМ Асистент) комунікує з Project Manager (PM, менеджер проєктів) та CDO (Kyrylo Kokhan) та звітує їм, залежно від того, хто видав задачу. Таблиця відповідальності PM Assistant (Project Manager Assistant, PMA, PM Асистент) за посиланням: https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-61532.
 
 ## Завдання "Контроль якості" співробітника на посаді PM Assistant (ПМ Асистента)
 У питаннях щодо контролю якості, PM Assistant (ПМ Асистент) має звітувати перед Project Manager (PM, менеджер проєктів). Таблиця відповідальності PM Assistant (Project Manager Assistant, PMA, PM Асистент) за посиланням: https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-61532.

@@ -1,0 +1,3 @@
+# Clockify (Клокіфай)
+Посилання на відео про Clockify:https://t9002062086.p.clickup-attachments.com/t9002062086/8ceab596-3aab-40eb-bdd0-609edac7c4f7/screen-recording-2024-08-28-18:42.webm?open=true.
+У цій інструкції знаходиться посилання на відео про Clockify (клокіфай, інструмент для управління робочим часом). Використовуємо Clockify для обліку всього відпрацьованого часу. Негласне правило "чого немає в clockify, того немає в зарплатній відомості. У відео розказано, як працювати з Clockify. Важливо: у Clockify галочку Billable не чіпаємо, якщо вона стоїть у проєкті. Посилання на відео про Clockify:https://t9002062086.p.clickup-attachments.com/t9002062086/8ceab596-3aab-40eb-bdd0-609edac7c4f7/screen-recording-2024-08-28-18:42.webm?open=true.
