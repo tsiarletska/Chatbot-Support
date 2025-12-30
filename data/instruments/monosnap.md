@@ -1,2 +1,2 @@
 # Monosnap
-Посилання на Monosnap: https://apps.apple.com/us/app/monosnap-screenshot-editor/id540348655?mt=12. Monosnap це допоміжний інструмент, що дозволяє редагувати скріншоти на Mac. Посилання на Monosnap: https://apps.apple.com/us/app/monosnap-screenshot-editor/id540348655?mt=12.
+Посилання на Monosnap: https://apps.apple.com/us/app/monosnap-screenshot-editor/id540348655?mt=12. Monosnap це допоміжний інструмент, що дозволяє редагувати скриншоти на Mac. Посилання на Monosnap: https://apps.apple.com/us/app/monosnap-screenshot-editor/id540348655?mt=12.

@@ -1,2 +1,2 @@
 # Bandicamp
-Посилання на Bandicamp: https://www.bandicam.com/. Bandicamp це програма для запису екрану для Windows. Bandicamp має обмеження у 10 хвилин для створення запису екрану. Посилання на Bandicamp: https://www.bandicam.com/.
+Посилання на Bandicamp: https://www.bandicam.com/. Bandicamp це програма для запису екрана для Windows. Bandicamp має обмеження у 10 хвилин для створення запису екрана. Посилання на Bandicamp: https://www.bandicam.com/.

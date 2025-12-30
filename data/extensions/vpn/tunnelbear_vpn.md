@@ -1,3 +1,3 @@
 # TunnelBear VPN
 Посилання на TunnelBear VPN: https://chromewebstore.google.com/detail/tunnelbear-vpn/omdakjcmkglenbhjadbccaookpfjihpa?hl=uk.
-TunnelBear VPN — це розширення для браузера Google Chrome або застосунок на комп'ютер; країну можна обрати майже будь-яку, але у стандартному безкоштовному плані дається 2 ГБ трафіку на місяць. Посилання на TunnelBear VPN: https://chromewebstore.google.com/detail/tunnelbear-vpn/omdakjcmkglenbhjadbccaookpfjihpa?hl=uk.
+TunnelBear VPN — це розширення для браузера Google Chrome або застосунок на комп'ютер; країну можна обрати майже будь-яку, але у стандартному безплатному плані дається 2 ГБ трафіку на місяць. Посилання на TunnelBear VPN: https://chromewebstore.google.com/detail/tunnelbear-vpn/omdakjcmkglenbhjadbccaookpfjihpa?hl=uk.

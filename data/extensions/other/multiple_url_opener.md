@@ -1,3 +1,3 @@
 # Multiple URL Opener
 Посилання на Multiple URL Opener: https://chromewebstore.google.com/detail/multiple-url-opener/jfanmjbbnmijbkhgnkpbaclkfeliinob?hl=uk.
-Multiple URL Opener — це розширення для браузера, який дозволяє одночасно відкривати кілька веб-сторінок за списком URL. Копіюєш список посилань вставляєш у вікно цього розширення і одразу всі завантажуються в окремих вкладках. Посилання на Multiple URL Opener: https://chromewebstore.google.com/detail/multiple-url-opener/jfanmjbbnmijbkhgnkpbaclkfeliinob?hl=uk.
+Multiple URL Opener — це розширення для браузера, який дозволяє одночасно відкривати кілька вебсторінок за списком URL. Копіюєш список посилань вставляєш у вікно цього розширення й одразу всі завантажуються в окремих вкладках. Посилання на Multiple URL Opener: https://chromewebstore.google.com/detail/multiple-url-opener/jfanmjbbnmijbkhgnkpbaclkfeliinob?hl=uk.

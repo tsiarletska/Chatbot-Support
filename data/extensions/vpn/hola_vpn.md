@@ -1,3 +1,3 @@
 # Hola VPN
 Посилання на Hola VPN: https://chromewebstore.google.com/detail/hola-vpn-your-website-unb/gkojfkhlekighikafcpjkiklfbnlmeio?hl=uk.
-Hola VPN це розширення для браузера Google Chrome, яке дозволяє переглядати контент з інших країн. У безкоштовному режимі можна вибирати популярні країни, як-от США, Велика Британія, Канада, Нідерланди, Іспанія та інші. Посилання на Hola VPN: https://chromewebstore.google.com/detail/hola-vpn-your-website-unb/gkojfkhlekighikafcpjkiklfbnlmeio?hl=uk.
+Hola VPN це розширення для браузера Google Chrome, яке дозволяє переглядати контент з інших країн. У безплатному режимі можна вибирати популярні країни, як-от США, Велика Британія, Канада, Нідерланди, Іспанія та інші. Посилання на Hola VPN: https://chromewebstore.google.com/detail/hola-vpn-your-website-unb/gkojfkhlekighikafcpjkiklfbnlmeio?hl=uk.

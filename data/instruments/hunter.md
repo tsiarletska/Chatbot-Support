@@ -1,5 +1,4 @@
 # Hunter.io
-
 Сайт Hunter.io: https://hunter.io/
 
 ## Що таке hunter.io
