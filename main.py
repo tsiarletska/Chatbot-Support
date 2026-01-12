@@ -288,6 +288,19 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     print(f"📩 User {user_id} ({username}): {user_q}")
 
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    # CHECK INDEX FIRST
+    if not context.bot_data.get("index"):
+        print("⚠️ Index not found in bot_data.")
+        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше.")
+        return
+
+    # CREATE QUERY ENGINE BEFORE USING IT
+    query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=5,
+        response_mode="compact"
+    )
 
     # MEMORY SETUP-------------------------------------------------------
     conversations = context.bot_data["conversations"]
@@ -295,8 +308,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Build context-aware query
     if history:
-        # Include last 3 exchanges for context
-        context_msgs = history[-6:]  # Last 3 Q&A pairs
+        context_msgs = history[-6:]
         contextual_query = (
             "Conversation history:\n" +
             "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs[-3:]]) +
@@ -305,31 +317,16 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         contextual_query = user_q
     
-    # Query with context
-    response = query_engine.query(contextual_query)
-    response_text = str(response)
-    
-    # Save to history
-    history.append({"q": user_q, "a": response_text[:200]})  # Truncate answer
-    if len(history) > 10:  # Keep last 10 exchanges
-        history.pop(0)
-    # MEMORY SETUP-------------------------------------------------------
-    
-    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
-
-    if not context.bot_data.get("index"):
-        print("⚠️ Index not found in bot_data.")
-        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше.")
-        return
-
-    query_engine = context.bot_data["index"].as_query_engine(
-        similarity_top_k=5,
-        response_mode="compact"
-    )
-
+    # NOW you can use query_engine
     try:
-        response = query_engine.query(user_q)
+        response = query_engine.query(contextual_query)
         response_text = str(response)
+        
+        # Save to history
+        history.append({"q": user_q, "a": response_text[:200]})
+        if len(history) > 10:
+            history.pop(0)
+        # MEMORY SETUP-------------------------------------------------------
         
         # Send the answer
         try:
@@ -349,7 +346,6 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     answer=response_text
                 )
                 
-                # Store row number for later rating update
                 if row_number:
                     context.user_data['last_interaction_row'] = row_number
         except Exception as e:
