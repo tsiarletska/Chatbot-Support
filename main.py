@@ -120,12 +120,12 @@ def load_or_build_index():
     print(f"📊 Current Vector Count: {vector_count}")
 
     # added this part to preview loaded documents
-    print(f"📊 Total vectors: {index_stats.total_vector_count}")
-    print(f"📊 Dimensions: {index_stats.dimension}")
+    # print(f"📊 Total vectors: {index_stats.total_vector_count}")
+    # print(f"📊 Dimensions: {index_stats.dimension}")
 
-    print(f"📄 Documents loaded: {len(documents)}")
-    for i, doc in enumerate(documents[:5]):  # Show first 5
-        print(f"  {i+1}. {doc.metadata.get('file_name', 'Unknown')} - {len(doc.text)} chars")
+    # print(f"📄 Documents loaded: {len(documents)}")
+    # for i, doc in enumerate(documents[:5]):  # Show first 5
+    #     print(f"  {i+1}. {doc.metadata.get('file_name', 'Unknown')} - {len(doc.text)} chars")
 
     
 
