@@ -599,21 +599,28 @@ def main():
 
     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     
-    # Make sure ALL THREE are initialized:
+    # Initialize Bot Data
     application.bot_data["index"] = index
     application.bot_data["sheets_logger"] = sheets_logger
-    application.bot_data["conversations"] = defaultdict(list)  # ← Is this here?
+    application.bot_data["conversations"] = defaultdict(list)
     
     print("✅ Bot data initialized:")
     print(f"   - Index: {application.bot_data.get('index') is not None}")
     print(f"   - Sheets logger: {application.bot_data.get('sheets_logger') is not None}")
     print(f"   - Conversations: {application.bot_data.get('conversations') is not None}")
 
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
+    # --- HANDLERS REGISTRATION (Order Matters!) ---
     
+    # 1. Specific Commands
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("ingest", ingest_command)) 
+
+    # 2. Button Clicks (Callbacks)
     from telegram.ext import CallbackQueryHandler
     application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
+
+    # 3. General Messages (Must be LAST to avoid blocking commands)
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
 
     print("🤖 Bot is live on Telegram! Press Ctrl+C to stop.")
     application.run_polling()
