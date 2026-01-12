@@ -46,6 +46,18 @@ DATA_DIR = "./data"
 PINECONE_INDEX_NAME = "hr-bot"
 
 
+admin_env = os.getenv("ADMIN_IDS", "")
+try:
+    # Splits by comma, strips whitespace, and converts to int if valid
+    ADMIN_IDS = [int(x.strip()) for x in admin_env.split(",") if x.strip().isdigit()]
+except ValueError:
+    print("⚠️ Warning: ADMIN_IDS in .env contains invalid format. No admins loaded.")
+    ADMIN_IDS = []
+
+print(f"🔒 Loaded {len(ADMIN_IDS)} Admin IDs.")
+
+
+
 SYSTEM_PROMPT = (
     "Ти - HR асистент. Ти ЗАВЖДИ відповідаєш ВИКЛЮЧНО українською мовою. "
     "НІКОЛИ не використовуй англійську або інші мови в своїх відповідях. "
@@ -280,6 +292,15 @@ if __name__ == "__main__":
 
 '''
 
+
+async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    
+    # Check against the list loaded from .env
+    if user_id not in ADMIN_IDS:
+        print(f"⛔ Unauthorized access attempt by user {user_id}")
+        await update.message.reply_text("⛔ Доступ заборонено.")
+        return
 
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
