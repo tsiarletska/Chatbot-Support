@@ -548,6 +548,9 @@ def main():
     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     application.bot_data["index"] = index
     application.bot_data["sheets_logger"] = sheets_logger  # NEW
+    application.bot_data["conversations"] = defaultdict(list)
+
+    print("✅ Conversation memory initialized")
 
     application.add_handler(CommandHandler("start", start))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
