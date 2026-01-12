@@ -527,6 +527,41 @@ class SheetsLogger:
 
 
 
+# def main():
+#     if not TELEGRAM_TOKEN:
+#         raise RuntimeError("Missing TELEGRAM_TOKEN.")
+
+#     index = load_or_build_index()
+
+#     if index is None:
+#         print("⚠️ Bot started without index. Add files to ./data and restart.")
+#         return
+
+#     # Sheets Logger
+#     try:
+#         sheets_logger = SheetsLogger()
+#         print("✅ Google Sheets logger initialized")
+#     except Exception as e:
+#         print(f"⚠️ Could not initialize Sheets logger: {e}")
+#         sheets_logger = None
+
+#     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+#     application.bot_data["index"] = index
+#     application.bot_data["sheets_logger"] = sheets_logger  # NEW
+#     application.bot_data["conversations"] = defaultdict(list)
+
+#     print("✅ Conversation memory initialized")
+
+#     application.add_handler(CommandHandler("start", start))
+#     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
+    
+#     from telegram.ext import CallbackQueryHandler
+#     application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
+
+#     print("🤖 Bot is live on Telegram! Press Ctrl+C to stop.")
+#     application.run_polling()
+
+
 def main():
     if not TELEGRAM_TOKEN:
         raise RuntimeError("Missing TELEGRAM_TOKEN.")
@@ -546,11 +581,16 @@ def main():
         sheets_logger = None
 
     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    
+    # Make sure ALL THREE are initialized:
     application.bot_data["index"] = index
-    application.bot_data["sheets_logger"] = sheets_logger  # NEW
-    application.bot_data["conversations"] = defaultdict(list)
-
-    print("✅ Conversation memory initialized")
+    application.bot_data["sheets_logger"] = sheets_logger
+    application.bot_data["conversations"] = defaultdict(list)  # ← Is this here?
+    
+    print("✅ Bot data initialized:")
+    print(f"   - Index: {application.bot_data.get('index') is not None}")
+    print(f"   - Sheets logger: {application.bot_data.get('sheets_logger') is not None}")
+    print(f"   - Conversations: {application.bot_data.get('conversations') is not None}")
 
     application.add_handler(CommandHandler("start", start))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
