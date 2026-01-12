@@ -33,6 +33,10 @@ warnings.filterwarnings("ignore", category=FutureWarning, module="llama_index.ll
 
 load_dotenv()
 
+# for the memory
+from collections import defaultdict
+
+
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
@@ -114,6 +118,16 @@ def load_or_build_index():
     index_stats = pinecone_index.describe_index_stats()
     vector_count = index_stats.total_vector_count
     print(f"📊 Current Vector Count: {vector_count}")
+
+    # added this part to preview loaded documents
+    print(f"📊 Total vectors: {index_stats.total_vector_count}")
+    print(f"📊 Dimensions: {index_stats.dimension}")
+
+    print(f"📄 Documents loaded: {len(documents)}")
+    for i, doc in enumerate(documents[:5]):  # Show first 5
+        print(f"  {i+1}. {doc.metadata.get('file_name', 'Unknown')} - {len(doc.text)} chars")
+
+    
 
     if vector_count == 0:
         print("🟢 Index is empty. Starting Ingestion...")
@@ -273,6 +287,33 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     username = update.effective_user.username
     
     print(f"📩 User {user_id} ({username}): {user_q}")
+
+
+    # MEMORY SETUP-------------------------------------------------------
+    conversations = context.bot_data["conversations"]
+    history = conversations[user_id]
+    
+    # Build context-aware query
+    if history:
+        # Include last 3 exchanges for context
+        context_msgs = history[-6:]  # Last 3 Q&A pairs
+        contextual_query = (
+            "Conversation history:\n" +
+            "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs[-3:]]) +
+            f"\n\nCurrent question: {user_q}"
+        )
+    else:
+        contextual_query = user_q
+    
+    # Query with context
+    response = query_engine.query(contextual_query)
+    response_text = str(response)
+    
+    # Save to history
+    history.append({"q": user_q, "a": response_text[:200]})  # Truncate answer
+    if len(history) > 10:  # Keep last 10 exchanges
+        history.pop(0)
+    # MEMORY SETUP-------------------------------------------------------
     
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
 
