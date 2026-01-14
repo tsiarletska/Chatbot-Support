@@ -158,6 +158,10 @@ def construct_index():
                         break # Not a rate limit error, move to next doc
                 
         print("✅ Ingestion Complete. Data is in the cloud.")
+        print("⏳ Cooling down for 60 seconds to reset API quota...")
+        time.sleep(60) # <--- ADD THIS
+        print("✅ Ready for questions!")
+        
         return index
     except Exception as e:
         print(f"❌ Critical Error during Pinecone upload: {e}")
@@ -412,6 +416,9 @@ async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         print(f"❌ Ingest Error: {e}")
         await status_msg.edit_text(f"❌ Сталася помилка: {str(e)}")
 
+
+'''
+
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
     user_id = update.effective_user.id
@@ -520,6 +527,91 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             await update.message.reply_text("Вибачте, сталася помилка при обробці запиту.")
+
+'''
+
+async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_q = update.message.text
+    user_id = update.effective_user.id
+    username = update.effective_user.username
+    
+    print(f"📩 User {user_id}: {user_q}")
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    if not context.bot_data.get("index"):
+        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше.")
+        return
+
+    # Configure Query Engine
+    query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=5,
+        response_mode="compact"
+    )
+
+    # Build Context
+    conversations = context.bot_data["conversations"]
+    history = conversations[user_id]
+    
+    contextual_query = user_q
+    if history:
+        context_msgs = history[-6:]
+        contextual_query = (
+            "Conversation history:\n" +
+            "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs[-3:]]) +
+            f"\n\nCurrent question: {user_q}"
+        )
+    
+    # --- NEW RETRY LOGIC FOR ANSWERS ---
+    max_retries = 3
+    response_text = ""
+    
+    for attempt in range(max_retries):
+        try:
+            response = query_engine.query(contextual_query)
+            response_text = str(response)
+            break # Success!
+            
+        except Exception as e:
+            error_msg = str(e)
+            if "429" in error_msg or "Quota" in error_msg:
+                if attempt < max_retries - 1:
+                    print(f"⚠️ Quota hit during query. Waiting 30s... (Attempt {attempt+1})")
+                    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+                    time.sleep(30) # Wait for quota to refill
+                    continue
+                else:
+                    await update.message.reply_text("⏳ Сервер перевантажений. Будь ласка, спробуйте через хвилину.")
+                    return
+            else:
+                print(f"❌ Query Error: {e}")
+                await update.message.reply_text("Вибачте, сталася технічна помилка.")
+                return
+
+    # Process Success Response
+    history.append({"q": user_q, "a": response_text[:200]})
+    if len(history) > 10:
+        history.pop(0)
+    
+    try:
+        await update.message.reply_text(response_text, parse_mode="Markdown")
+    except Exception:
+        await update.message.reply_text(response_text)
+    
+    # Logger
+    try:
+        sheets_logger = context.bot_data.get("sheets_logger")
+        if sheets_logger:
+            row_number = sheets_logger.log_interaction(user_id, username, user_q, response_text)
+            if row_number:
+                context.user_data['last_interaction_row'] = row_number
+    except Exception as e:
+        print(f"⚠️ Sheets error: {e}")
+    
+    # Rating
+    keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_text("Оцініть відповідь:", reply_markup=reply_markup)
+
 
 
 # ADD NEW HANDLER for rating callbacks
