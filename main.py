@@ -26,10 +26,12 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery, 
 import gspread
 from google.oauth2.service_account import Credentials
 from datetime import datetime
+import time
 
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 warnings.filterwarnings("ignore", category=FutureWarning, module="llama_index.llms.gemini")
+warnings.filterwarnings("ignore", category=DeprecationWarning) # Suppress deprecation warnings
 
 load_dotenv()
 
@@ -78,7 +80,7 @@ SYSTEM_PROMPT = (
 # 1. NEW HELPER FUNCTION (Extracting logic here)
 # -----------------------------
 def construct_index():
-    """Reads files and uploads to Pinecone. Used by init and /ingest."""
+    """Reads files and uploads to Pinecone. Batched to avoid Rate Limits."""
     print("🔄 Starting Data Ingestion...")
     
     # 1. Setup Parser
@@ -122,18 +124,30 @@ def construct_index():
 
     print(f"📄 Total chunks to process: {len(documents)}")
 
-    # 4. Connect and Upload to Pinecone
+    # 4. Connect and Upload to Pinecone (SLOW LOOP)
     try:
         pc = Pinecone(api_key=PINECONE_API_KEY)
         pinecone_index = pc.Index(PINECONE_INDEX_NAME)
         vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
         storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
-        index = VectorStoreIndex.from_documents(
-            documents, 
-            storage_context=storage_context,
-            show_progress=True
-        )
+        # Initialize the index wrapper (connects to existing data or prepares for new)
+        index = VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+        
+        print("🚀 Starting batched ingestion (Slow Mode to avoid 429 Errors)...")
+        
+        # --- NEW LOGIC: UPLOAD ONE BY ONE WITH PAUSES ---
+        for i, doc in enumerate(documents):
+            # Insert single document (This triggers one embedding call)
+            index.insert(doc)
+            
+            print(f"   ✓ Uploaded {i+1}/{len(documents)}")
+            
+            # Sleep every 3 documents to keep Google API happy
+            if (i + 1) % 3 == 0:
+                time.sleep(2) # Sleep for 2 seconds
+        # ------------------------------------------------
+                
         print("✅ Ingestion Complete. Data is in the cloud.")
         return index
     except Exception as e:
