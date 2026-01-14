@@ -80,7 +80,7 @@ SYSTEM_PROMPT = (
 # 1. NEW HELPER FUNCTION (Extracting logic here)
 # -----------------------------
 def construct_index():
-    """Reads files and uploads to Pinecone. Batched to avoid Rate Limits."""
+    """Reads files and uploads to Pinecone with Rate Limit Protection."""
     print("🔄 Starting Data Ingestion...")
     
     # 1. Setup Parser
@@ -124,29 +124,38 @@ def construct_index():
 
     print(f"📄 Total chunks to process: {len(documents)}")
 
-    # 4. Connect and Upload to Pinecone (SLOW LOOP)
+    # 4. Connect and Upload to Pinecone (SAFE LOOP)
     try:
         pc = Pinecone(api_key=PINECONE_API_KEY)
         pinecone_index = pc.Index(PINECONE_INDEX_NAME)
         vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
         storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
-        # Initialize the index wrapper (connects to existing data or prepares for new)
+        # Initialize the index wrapper
         index = VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
         
-        print("🚀 Starting batched ingestion (Slow Mode to avoid 429 Errors)...")
+        print("🚀 Starting Smart Ingestion (Auto-Retry Mode)...")
         
-        # --- NEW LOGIC: UPLOAD ONE BY ONE WITH PAUSES ---
         for i, doc in enumerate(documents):
-            # Insert single document (This triggers one embedding call)
-            index.insert(doc)
-            
-            print(f"   ✓ Uploaded {i+1}/{len(documents)}")
-            
-            # Sleep every 3 documents to keep Google API happy
-            if (i + 1) % 3 == 0:
-                time.sleep(2) # Sleep for 2 seconds
-        # ------------------------------------------------
+            max_retries = 3
+            for attempt in range(max_retries):
+                try:
+                    # Try to insert the document
+                    index.insert(doc)
+                    print(f"   ✓ Uploaded {i+1}/{len(documents)}")
+                    
+                    # Sleep 2 seconds after EVERY document to be safe
+                    time.sleep(2) 
+                    break # Success! Exit the retry loop
+                    
+                except Exception as e:
+                    error_msg = str(e)
+                    if "429" in error_msg or "Quota" in error_msg:
+                        print(f"   ⚠️ Rate Limit Hit on doc {i+1}. Sleeping 60s... (Attempt {attempt+1}/{max_retries})")
+                        time.sleep(60) # Wait 1 minute for quota to reset
+                    else:
+                        print(f"   ❌ Failed to upload doc {i+1}: {e}")
+                        break # Not a rate limit error, move to next doc
                 
         print("✅ Ingestion Complete. Data is in the cloud.")
         return index
