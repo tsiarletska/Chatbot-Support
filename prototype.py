@@ -1,0 +1,413 @@
+# import os
+# import sys
+# from dotenv import load_dotenv
+# import json
+# import pytz
+
+# # Telegram Imports
+# from telegram import Update
+# from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
+
+# # Pinecone Imports
+# from pinecone import Pinecone
+# from llama_index.vector_stores.pinecone import PineconeVectorStore
+
+# # LlamaIndex Core Imports
+# from llama_index.core import SimpleDirectoryReader, VectorStoreIndex, Settings, StorageContext
+# from llama_index.llms.gemini import Gemini
+# from llama_index.embeddings.gemini import GeminiEmbedding
+
+# # Parsing Import
+# from llama_parse import LlamaParse
+# from pathlib import Path
+
+# from telegram import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
+
+# import gspread
+# from google.oauth2.service_account import Credentials
+# from datetime import datetime
+# from collections import defaultdict
+
+# import warnings
+# warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
+# warnings.filterwarnings("ignore", category=FutureWarning, module="llama_index.llms.gemini")
+
+# load_dotenv()
+
+# TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
+# GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
+# LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY") 
+
+# DATA_DIR = "./data"
+# PINECONE_INDEX_NAME = "hr-bot"
+
+admin_env = os.getenv("ADMIN_IDS", "")
+try:
+    ADMIN_IDS = [int(x.strip()) for x in admin_env.split(",") if x.strip().isdigit()]
+except ValueError:
+    print("⚠️ Warning: ADMIN_IDS in .env contains invalid format. No admins loaded.")
+    ADMIN_IDS = []
+
+print(f"🔒 Loaded {len(ADMIN_IDS)} Admin IDs.")
+
+SYSTEM_PROMPT = (
+    "Ти - HR асистент. Ти ЗАВЖДИ відповідаєш ВИКЛЮЧНО українською мовою. "
+    "НІКОЛИ не використовуй англійську або інші мови в своїх відповідях. "
+    "Обмеж свою відповідь максимум 5 короткими реченнями. "
+    "ПРАВИЛА ФОРМАТУВАННЯ:\n"
+    "- Використовуй простий дефіс '-' для списків. НЕ використовуй нумеровані списки (1., 2.).\n"
+    "- НЕ використовуй жирний текст (**текст**) або курсив всередині пунктів списку.\n"
+    "- Кожен пункт списку має бути на новому рядку.\n"
+    "Використовуй ТІЛЬКИ інформацію з наданого контексту. Якщо відповіді немає в контексті, "
+    "відповідай ТІЛЬКИ фразою: 'У моїй базі знань недостатньо інформації для відповіді на це питання.'\n\n"
+    "КРИТИЧНО ВАЖЛИВО: Твоя відповідь ПОВИННА закінчуватись новим рядком зі ВСІМА знайденими посиланнями. "
+    "Якщо ти знаходиш тег 'INSTRUMENT_LINK:' або 'SOURCE_DOCUMENT_LINK:' в контексті, ти ПОВИНЕН скопіювати весь URL, який слідує за ним, точно як він є, і перерахувати його під заголовком 'Посилання:'. "
+    "Завжди надавай посилання, яке йде після 'SOURCE_DOCUMENT_LINK' з документа, де була знайдена інформація."
+)
+
+# -----------------------------
+# 1. NEW HELPER FUNCTION (Extracting logic here)
+# -----------------------------
+def construct_index():
+    """Reads files and uploads to Pinecone. Used by init and /ingest."""
+    print("🔄 Starting Data Ingestion...")
+    
+    # 1. Setup Parser
+    parser = LlamaParse(
+        api_key=LLAMA_CLOUD_API_KEY,
+        result_type="markdown",
+        verbose=True
+    )
+
+    if not os.path.exists(DATA_DIR):
+        print(f"⚠️ Directory {DATA_DIR} not found.")
+        return None
+
+    documents = []
+    data_dir = Path(DATA_DIR)
+    
+    # 2. Load PDFs
+    for pdf_file in data_dir.glob("*.pdf"):
+        try:
+            docs = SimpleDirectoryReader(
+                input_files=[str(pdf_file)],
+                file_extractor={".pdf": parser}
+            ).load_data()
+            documents.extend(docs)
+            print(f"✓ Loaded {pdf_file.name}")
+        except Exception as e:
+            print(f"❌ Error loading {pdf_file.name}: {e}")
+    
+    # 3. Load Markdown
+    for md_file in data_dir.rglob("*.md"):
+        try:
+            docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
+            documents.extend(docs)
+            print(f"✓ Loaded {md_file.name}")
+        except Exception as e:
+            print(f"❌ Error loading {md_file.name}: {e}")
+    
+    if not documents:
+        print("⚠️ No documents found to ingest.")
+        return None
+
+    print(f"📄 Total chunks to process: {len(documents)}")
+
+    # 4. Connect and Upload to Pinecone
+    try:
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+        vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+        storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+        index = VectorStoreIndex.from_documents(
+            documents, 
+            storage_context=storage_context,
+            show_progress=True
+        )
+        print("✅ Ingestion Complete. Data is in the cloud.")
+        return index
+    except Exception as e:
+        print(f"❌ Critical Error during Pinecone upload: {e}")
+        return None
+
+
+# -----------------------------
+# Logic: Load or Build Index
+# -----------------------------
+def load_or_build_index():
+    if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
+        print("❌ Error: Missing API keys in .env file.")
+        sys.exit(1)
+
+    # 1. SETUP GEMINI MODELS
+    print("⚙️ Setting up Gemini Models...")
+    try:
+        Settings.embed_model = GeminiEmbedding(
+            model_name="models/text-embedding-004", 
+            api_key=GEMINI_API_KEY
+        )
+        Settings.llm = Gemini(
+            model="models/gemini-2.0-flash-lite", # Updated to a valid model
+            api_key=GEMINI_API_KEY, 
+            system_prompt=SYSTEM_PROMPT,
+            temperature=0
+        )
+    except Exception as e:
+        print(f"❌ Gemini Setup Error: {e}")
+        sys.exit(1)
+
+    # 2. CONNECT TO PINECONE TO CHECK STATUS
+    print(f"🌲 Connecting to Pinecone Index: {PINECONE_INDEX_NAME}...")
+    pc = Pinecone(api_key=PINECONE_API_KEY)
+    pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+    
+    vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+    storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+    # 3. CHECK STATUS & DECIDE
+    try:
+        index_stats = pinecone_index.describe_index_stats()
+        vector_count = index_stats.total_vector_count
+        print(f"📊 Current Vector Count: {vector_count}")
+    except:
+        vector_count = 0
+
+    if vector_count == 0:
+        print("🟢 Index is empty. Starting Ingestion...")
+        # REUSE THE NEW FUNCTION HERE
+        return construct_index()
+    else:
+        print("🔵 Index contains data. Connecting without re-uploading...")
+        index = VectorStoreIndex.from_vector_store(
+            vector_store, 
+            storage_context=storage_context
+        )
+        return index
+
+
+# -----------------------------
+# Telegram Handlers
+# -----------------------------
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
+
+async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Admin command to Force Update knowledge base"""
+    user_id = update.effective_user.id
+    
+    # 1. Check Permissions
+    if user_id not in ADMIN_IDS:
+        print(f"⛔ Unauthorized access attempt by user {user_id}")
+        await update.message.reply_text("⛔ Доступ заборонено.")
+        return
+
+    # 2. Notify User of Start
+    status_msg = await update.message.reply_text("⚙️ Починаю оновлення бази знань... Це може зайняти час.")
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
+
+    # 3. Run Ingestion
+    try:
+        # Run the heavy lifting
+        new_index = construct_index()
+        
+        if new_index:
+            # IMPORTANT: Update the bot's memory with the new index
+            context.bot_data["index"] = new_index
+            await status_msg.edit_text("✅ База знань успішно оновлена! Нові документи додано.")
+        else:
+            await status_msg.edit_text("⚠️ Процес завершено, але індекс не створено (можливо, немає файлів).")
+            
+    except Exception as e:
+        print(f"❌ Ingest Error: {e}")
+        await status_msg.edit_text(f"❌ Сталася помилка: {str(e)}")
+
+async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_q = update.message.text
+    user_id = update.effective_user.id
+    username = update.effective_user.username
+    
+    print(f"📩 User {user_id} ({username}): {user_q}")
+
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    if not context.bot_data.get("index"):
+        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше.")
+        return
+
+    query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=5,
+        response_mode="compact"
+    )
+
+    conversations = context.bot_data["conversations"]
+    history = conversations[user_id]
+    
+    if history:
+        context_msgs = history[-6:]
+        contextual_query = (
+            "Conversation history:\n" +
+            "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs[-3:]]) +
+            f"\n\nCurrent question: {user_q}"
+        )
+    else:
+        contextual_query = user_q
+    
+    try:
+        response = query_engine.query(contextual_query)
+        response_text = str(response)
+        
+        history.append({"q": user_q, "a": response_text[:200]})
+        if len(history) > 10:
+            history.pop(0)
+        
+        try:
+            await update.message.reply_text(response_text, parse_mode="Markdown")
+        except Exception as e:
+            await update.message.reply_text(response_text)
+        
+        try:
+            sheets_logger = context.bot_data.get("sheets_logger")
+            if sheets_logger:
+                row_number = sheets_logger.log_interaction(
+                    user_id=user_id,
+                    username=username,
+                    question=user_q,
+                    answer=response_text
+                )
+                
+                if row_number:
+                    context.user_data['last_interaction_row'] = row_number
+        except Exception as e:
+            print(f"⚠️ Sheets logging failed (non-critical): {e}")
+        
+        keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await update.message.reply_text("Оцініть відповідь:", reply_markup=reply_markup)
+            
+    except Exception as e:
+        error_msg = str(e)
+        print(f"❌ Error during query processing: {error_msg}")
+        await update.message.reply_text("Вибачте, сталася помилка при обробці запиту.")
+
+async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    rating = int(query.data.split('_')[1])
+    row_number = context.user_data.get('last_interaction_row')
+    
+    if row_number:
+        sheets_logger = context.bot_data.get("sheets_logger")
+        if sheets_logger:
+            success = sheets_logger.update_rating(row_number, rating)
+            if success:
+                await query.edit_message_text(f"Дякую за оцінку: {'⭐' * rating}")
+            else:
+                await query.edit_message_text("⚠️ Не вдалося зберегти оцінку.")
+        else:
+            await query.edit_message_text("⚠️ Логування недоступне.")
+    else:
+        await query.edit_message_text("⚠️ Не знайдено попередню взаємодію.")
+
+# -----------------------------
+# Google Sheets Logger
+# -----------------------------
+class SheetsLogger:
+    def __init__(self):
+        self.creds_env = os.getenv("GOOGLE_SHEETS_CREDENTIALS")
+        self.sheet_id = os.getenv("GOOGLE_SHEET_ID")
+        
+        if not self.creds_env or not self.sheet_id:
+            raise ValueError("Missing GOOGLE_SHEETS_CREDENTIALS or GOOGLE_SHEET_ID")
+        
+        scopes = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive']
+        
+        if self.creds_env.endswith('.json') and os.path.exists(self.creds_env):
+            creds = Credentials.from_service_account_file(self.creds_env, scopes=scopes)
+        else:
+            try:
+                credentials_dict = json.loads(self.creds_env)
+                creds = Credentials.from_service_account_info(credentials_dict, scopes=scopes)
+            except json.JSONDecodeError:
+                raise ValueError("Invalid Credentials format")
+        
+        self.client = gspread.authorize(creds)
+        self.sheet = self.client.open_by_key(self.sheet_id).sheet1
+        self._init_headers()
+    
+    def _init_headers(self):
+        try:
+            if not self.sheet.row_values(1):
+                headers = ['N', 'Date', 'Time', 'User ID', 'Username', 'Question', 'Answer', 'Rating', 'Feedback']
+                self.sheet.append_row(headers)
+        except Exception:
+            pass
+    
+    def log_interaction(self, user_id, username, question, answer):
+        try:
+            # Timezone Fixed as per your previous request
+            tz = pytz.timezone('Europe/Kyiv')
+            now = datetime.now(tz)
+            date_str = now.strftime("%Y-%m-%d")
+            time_str = now.strftime("%H:%M:%S")
+            
+            all_rows = self.sheet.get_all_values()
+            row_number = len(all_rows) 
+            n = row_number
+            
+            row_data = [n, date_str, time_str, user_id, username or "N/A", question, answer[:500], "", ""]
+            self.sheet.append_row(row_data)
+            return row_number + 1  
+        except Exception as e:
+            print(f"❌ Sheets logging error: {e}")
+            return None
+    
+    def update_rating(self, row_number, rating, feedback=None):
+        try:
+            self.sheet.update_cell(row_number, 8, rating)
+            if feedback:
+                self.sheet.update_cell(row_number, 9, feedback)
+            return True
+        except Exception as e:
+            print(f"❌ Rating update error: {e}")
+            return False
+
+# -----------------------------
+# Main
+# -----------------------------
+# def main():
+#     if not TELEGRAM_TOKEN:
+#         print("❌ TELEGRAM_TOKEN missing.")
+#         return
+
+#     # Load Index
+#     index = load_or_build_index()
+
+#     # Sheets Logger
+#     try:
+#         sheets_logger = SheetsLogger()
+#         print("✅ Sheets logger initialized")
+#     except Exception as e:
+#         print(f"⚠️ Sheets logger error: {e}")
+#         sheets_logger = None
+
+#     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    
+#     application.bot_data["index"] = index
+#     application.bot_data["sheets_logger"] = sheets_logger
+#     application.bot_data["conversations"] = defaultdict(list)
+    
+#     # Handlers
+#     application.add_handler(CommandHandler("start", start))
+#     application.add_handler(CommandHandler("ingest", ingest_command)) 
+#     application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
+#     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
+
+#     print("🤖 Bot is live!")
+#     application.run_polling()
+
+# if __name__ == "__main__":
+#     main()

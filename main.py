@@ -2,6 +2,7 @@ import os
 import sys
 from dotenv import load_dotenv
 import json
+import pytz
 
 # Telegram Imports
 from telegram import Update
@@ -25,7 +26,6 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery, 
 import gspread
 from google.oauth2.service_account import Credentials
 from datetime import datetime
-
 
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
@@ -73,6 +73,72 @@ SYSTEM_PROMPT = (
     "Завжди надавай посилання, яке йде після 'SOURCE_DOCUMENT_LINK' з документа, де була знайдена інформація."
 )
 
+
+# -----------------------------
+# 1. NEW HELPER FUNCTION (Extracting logic here)
+# -----------------------------
+def construct_index():
+    """Reads files and uploads to Pinecone. Used by init and /ingest."""
+    print("🔄 Starting Data Ingestion...")
+    
+    # 1. Setup Parser
+    parser = LlamaParse(
+        api_key=LLAMA_CLOUD_API_KEY,
+        result_type="markdown",
+        verbose=True
+    )
+
+    if not os.path.exists(DATA_DIR):
+        print(f"⚠️ Directory {DATA_DIR} not found.")
+        return None
+
+    documents = []
+    data_dir = Path(DATA_DIR)
+    
+    # 2. Load PDFs
+    for pdf_file in data_dir.glob("*.pdf"):
+        try:
+            docs = SimpleDirectoryReader(
+                input_files=[str(pdf_file)],
+                file_extractor={".pdf": parser}
+            ).load_data()
+            documents.extend(docs)
+            print(f"✓ Loaded {pdf_file.name}")
+        except Exception as e:
+            print(f"❌ Error loading {pdf_file.name}: {e}")
+    
+    # 3. Load Markdown
+    for md_file in data_dir.rglob("*.md"):
+        try:
+            docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
+            documents.extend(docs)
+            print(f"✓ Loaded {md_file.name}")
+        except Exception as e:
+            print(f"❌ Error loading {md_file.name}: {e}")
+    
+    if not documents:
+        print("⚠️ No documents found to ingest.")
+        return None
+
+    print(f"📄 Total chunks to process: {len(documents)}")
+
+    # 4. Connect and Upload to Pinecone
+    try:
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+        vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+        storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+        index = VectorStoreIndex.from_documents(
+            documents, 
+            storage_context=storage_context,
+            show_progress=True
+        )
+        print("✅ Ingestion Complete. Data is in the cloud.")
+        return index
+    except Exception as e:
+        print(f"❌ Critical Error during Pinecone upload: {e}")
+        return None
 
 # -----------------------------
 # Logic: Load or Build Index
@@ -294,13 +360,34 @@ if __name__ == "__main__":
 
 
 async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Admin command to Force Update knowledge base"""
     user_id = update.effective_user.id
     
-    # Check against the list loaded from .env
+    # 1. Check Permissions
     if user_id not in ADMIN_IDS:
         print(f"⛔ Unauthorized access attempt by user {user_id}")
         await update.message.reply_text("⛔ Доступ заборонено.")
         return
+
+    # 2. Notify User of Start
+    status_msg = await update.message.reply_text("⚙️ Починаю оновлення бази знань... Це може зайняти час.")
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
+
+    # 3. Run Ingestion
+    try:
+        # Run the heavy lifting
+        new_index = construct_index()
+        
+        if new_index:
+            # IMPORTANT: Update the bot's memory with the new index
+            context.bot_data["index"] = new_index
+            await status_msg.edit_text("✅ База знань успішно оновлена! Нові документи додано.")
+        else:
+            await status_msg.edit_text("⚠️ Процес завершено, але індекс не створено (можливо, немає файлів).")
+            
+    except Exception as e:
+        print(f"❌ Ingest Error: {e}")
+        await status_msg.edit_text(f"❌ Сталася помилка: {str(e)}")
 
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
@@ -350,11 +437,16 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # MEMORY SETUP-------------------------------------------------------
         
         # Send the answer
+        # try:
+        #     sent_message = await update.message.reply_text(response_text, parse_mode="Markdown")
+        # except Exception as e:
+        #     print(f"⚠️ Markdown formatting failed: {e}")
+        #     sent_message = await update.message.reply_text(response_text)
+
         try:
-            sent_message = await update.message.reply_text(response_text, parse_mode="Markdown")
+            await update.message.reply_text(response_text, parse_mode="Markdown")
         except Exception as e:
-            print(f"⚠️ Markdown formatting failed: {e}")
-            sent_message = await update.message.reply_text(response_text)
+            await update.message.reply_text(response_text)
         
         # LOG TO GOOGLE SHEETS
         try:
@@ -465,7 +557,6 @@ class SheetsLogger:
         
         self.client = gspread.authorize(creds)
         self.sheet = self.client.open_by_key(self.sheet_id).sheet1
-        
         self._init_headers()
     # def __init__(self):
     #     self.creds_path = os.getenv("GOOGLE_SHEETS_CREDENTIALS")
@@ -498,7 +589,8 @@ class SheetsLogger:
     def log_interaction(self, user_id, username, question, answer):
         """Log a new interaction and return the row number"""
         try:
-            now = datetime.now()
+            tz = pytz.timezone('Europe/Kyiv')
+            now = datetime.now(tz)
             date_str = now.strftime("%Y-%m-%d")
             time_str = now.strftime("%H:%M:%S")
             
@@ -578,7 +670,7 @@ class SheetsLogger:
 #     print("🤖 Bot is live on Telegram! Press Ctrl+C to stop.")
 #     application.run_polling()
 
-
+'''
 def main():
     if not TELEGRAM_TOKEN:
         raise RuntimeError("Missing TELEGRAM_TOKEN.")
@@ -627,4 +719,41 @@ def main():
 
 
 if __name__ == "__main__":
+    main()
+
+
+'''
+
+def main():
+    if not TELEGRAM_TOKEN:
+        print("❌ TELEGRAM_TOKEN missing.")
+        return
+
+    # Load Index
+    index = load_or_build_index()
+    
+    # Init Logger
+    try:
+        sheets_logger = SheetsLogger()
+        print("✅ Sheets logger connected")
+    except Exception as e:
+        print(f"⚠️ Sheets logger failed: {e}")
+        sheets_logger = None
+
+    application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    
+    application.bot_data["index"] = index
+    application.bot_data["sheets_logger"] = sheets_logger
+    application.bot_data["conversations"] = defaultdict(list)
+
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("ingest", ingest_command))
+    application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
+
+    print("🤖 Bot is live!")
+    application.run_polling()
+
+if __name__ == "__main__":
+    from telegram.ext import CallbackQueryHandler # Ensure this is imported
     main()
