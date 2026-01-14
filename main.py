@@ -6,7 +6,7 @@ import pytz
 
 # Telegram Imports
 from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 
 # Pinecone Imports (Updated for v3.0+)
 from pinecone import Pinecone
@@ -724,6 +724,15 @@ if __name__ == "__main__":
 
 '''
 
+# ... (rest of your code)
+
+# 1. ADD THIS FUNCTION
+async def post_init(application):
+    await application.bot.set_my_commands([
+        ("start", "Start the bot"),
+        ("ingest", "Update Knowledge Base (Admin only)")
+    ])
+
 def main():
     if not TELEGRAM_TOKEN:
         print("❌ TELEGRAM_TOKEN missing.")
@@ -740,7 +749,8 @@ def main():
         print(f"⚠️ Sheets logger failed: {e}")
         sheets_logger = None
 
-    application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    # 2. UPDATE THIS LINE
+    application = ApplicationBuilder().token(TELEGRAM_TOKEN).post_init(post_init).build()
     
     application.bot_data["index"] = index
     application.bot_data["sheets_logger"] = sheets_logger
@@ -755,5 +765,5 @@ def main():
     application.run_polling()
 
 if __name__ == "__main__":
-    from telegram.ext import CallbackQueryHandler # Ensure this is imported
+    from telegram.ext import CallbackQueryHandler 
     main()
