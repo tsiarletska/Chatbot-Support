@@ -149,14 +149,14 @@ if __name__ == "__main__":
 '''
 
 
+# ingest.py
 import os
 import time
-import json
 import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
-# LlamaIndex & Pinecone imports
+# LlamaIndex Imports
 from llama_index.core import VectorStoreIndex, StorageContext, SimpleDirectoryReader, Settings
 from llama_index.core.node_parser import MarkdownNodeParser
 from llama_index.embeddings.gemini import GeminiEmbedding
@@ -175,13 +175,6 @@ INDEX_NAME = "hr-bot"
 DATA_DIR = "./data"
 
 def update_knowledge_base():
-    """
-    Основна функція оновлення бази знань.
-    1. Читає файли (PDF/MD).
-    2. Розбиває їх по заголовках Markdown.
-    3. Генерує ембедінги вручну з паузами (щоб не перевищити ліміт Google).
-    4. Завантажує у Pinecone.
-    """
     print("🚀 [Ingest] Starting Update Process...")
 
     # 1. Setup Models
@@ -189,6 +182,7 @@ def update_knowledge_base():
         model_name="models/text-embedding-004", 
         api_key=GEMINI_API_KEY
     )
+    Settings.embed_model = embed_model
     
     # Parser Setup
     parser = LlamaParse(api_key=LLAMA_CLOUD_API_KEY, result_type="markdown", verbose=True)
@@ -202,7 +196,7 @@ def update_knowledge_base():
     documents = []
     data_dir = Path(DATA_DIR)
     
-    # PDF Processing
+    # Load PDFs
     print("📂 [Ingest] Loading PDFs...")
     for pdf_file in list(data_dir.glob("*.pdf")):
         try:
@@ -214,7 +208,7 @@ def update_knowledge_base():
         except Exception as e: 
             print(f"   ❌ Error {pdf_file.name}: {e}")
     
-    # Markdown Processing
+    # Load Markdown
     print("📂 [Ingest] Loading Markdowns...")
     for md_file in list(data_dir.rglob("*.md")):
         try:
@@ -230,79 +224,82 @@ def update_knowledge_base():
         print("⚠️ [Ingest] No documents found.")
         return None
 
-    # 3. Create Nodes (Chunks)
-    print("✂️ [Ingest] Splitting by Markdown headers...")
+    # 3. Create Nodes
+    print("✂️ [Ingest] Splitting content into nodes...")
     nodes = node_parser.get_nodes_from_documents(documents)
     
-    # Inject Metadata explicitly into text
-    for node in nodes:
-        file_name = node.metadata.get("file_name", "Unknown")
-        if "FILE_NAME:" not in node.text:
-            node.text = f"FILE_NAME: {file_name}\nCONTENT:\n{node.text}"
-    
+    # OPTIONAL: Add filename to text if you really want it, 
+    # but LlamaIndex metadata is usually enough.
+    # for node in nodes:
+    #     file_name = node.metadata.get("file_name", "Unknown")
+    #     node.text = f"Source: {file_name}\n\n{node.text}"
+
     print(f"🧩 [Ingest] Prepared {len(nodes)} chunks.")
 
     # 4. Connect to Pinecone & Clear Old Data
     pc = Pinecone(api_key=PINECONE_API_KEY)
+    
+    # Check if index exists
+    if INDEX_NAME not in [i.name for i in pc.list_indexes()]:
+        print(f"❌ Index {INDEX_NAME} does not exist. Please create it first.")
+        return None
+
     pinecone_index = pc.Index(INDEX_NAME)
     
+    # Initialize VectorStore
+    vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+    
+    # Clear Index properly using the VectorStore method if possible, or raw delete
     print("🧹 [Ingest] Clearing old data...")
     try:
         pinecone_index.delete(delete_all=True)
-        time.sleep(5)
+        time.sleep(5) # Wait for deletion to propagate
     except Exception as e:
         print(f"⚠️ [Ingest] Warning during clear: {e}")
 
     # 5. GENERATE EMBEDDINGS (SAFE LOOP)
-    print("🧠 [Ingest] Generating Embeddings (Slow Mode)...")
-    vectors_to_upsert = []
+    print("🧠 [Ingest] Generating Embeddings & Uploading...")
     
+    # Batch size for uploading to Pinecone
+    batch_size = 20 
+    nodes_batch = []
+
     for i, node in enumerate(nodes):
         try:
-            # Generate Embedding
-            embedding = embed_model.get_text_embedding(node.text)
-            
-            # Create Vector
-            vector = {
-                "id": node.node_id,
-                "values": embedding,
-                "metadata": {
-                    "text": node.text,
-                    "file_name": node.metadata.get("file_name", ""),
-                    "_node_content": json.dumps(node.dict()) # Essential for LlamaIndex retrieval!
-                }
-            }
-            vectors_to_upsert.append(vector)
-            print(f"   ✓ Processed node {i+1}/{len(nodes)}")
+            # Generate Embedding manually
+            # This allows us to control the loop speed
+            embedding = embed_model.get_text_embedding(
+                node.get_content(metadata_mode="embed")
+            )
+            node.embedding = embedding # Attach embedding to the node object
+            nodes_batch.append(node)
+
+            # Upload when batch is full
+            if len(nodes_batch) >= batch_size:
+                vector_store.add(nodes_batch) # <--- CRITICAL: Use LlamaIndex add method
+                print(f"   ✓ Uploaded batch ending at node {i+1}")
+                nodes_batch = [] # Reset batch
 
             # --- SAFETY BRAKE ---
-            # Sleep 60 seconds every 10 requests to respect Google Free Tier (15 req/min)
-            if (i + 1) % 10 == 0 and (i + 1) < len(nodes):
-                print("   ⏳ [Quota] Sleeping 60s to cool down API...")
-                time.sleep(60)
+            # Sleep 30 seconds every 10 requests to respect Google Free Tier
+            if (i + 1) % 10 == 0:
+                print("   ⏳ [Quota] Sleeping 30s...")
+                time.sleep(30)
 
         except Exception as e:
-            print(f"   ❌ Failed to embed node {i}: {e}")
-            time.sleep(60) # Wait if error occurred
+            print(f"   ❌ Failed to process node {i}: {e}")
+            time.sleep(10)
 
-    # 6. UPSERT TO PINECONE
-    print(f"🚀 [Ingest] Uploading {len(vectors_to_upsert)} vectors...")
-    BATCH_SIZE = 100
-    for i in range(0, len(vectors_to_upsert), BATCH_SIZE):
-        batch = vectors_to_upsert[i : i + BATCH_SIZE]
-        try:
-            pinecone_index.upsert(vectors=batch)
-            print(f"   ✅ Upserted batch {i}-{i+len(batch)}")
-        except Exception as e:
-            print(f"   ❌ Error upserting batch: {e}")
+    # Upload remaining nodes
+    if nodes_batch:
+        vector_store.add(nodes_batch)
+        print(f"   ✓ Uploaded final batch.")
 
-    # 7. Return Index Object (connected to the new data)
-    vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+    # 6. Return Index Object
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
+    print("✅ [Ingest] Success! Knowledge base updated.")
     
-    print("✅ [Ingest] Success!")
     return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
 
-# Allow running manually: python ingest.py
 if __name__ == "__main__":
     update_knowledge_base()
