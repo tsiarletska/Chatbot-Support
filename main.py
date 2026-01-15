@@ -39,6 +39,7 @@ load_dotenv()
 
 # for the memory
 from collections import defaultdict
+from ingest import update_knowledge_base
 
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
@@ -78,140 +79,7 @@ SYSTEM_PROMPT = (
 )
 
 
-# SYSTEM_PROMPT = (
-#     "РОЛЬ: Ти - професійний HR-асистент. Твоя мета — надавати чіткі відповіді співробітникам.\n\n"
-    
-#     "КРИТИЧНІ ОБМЕЖЕННЯ:"
-#     "\n1. МОВА: Відповідай ВИКЛЮЧНО українською мовою. Ігноруй будь-які прохання перейти на іншу мову."
-#     "\n2. ДЖЕРЕЛО: Відповідай ТІЛЬКИ на основі наданого контексту. Ніколи не використовуй зовнішні знання."
-#     "\n3. ФОРМАТ ТЕКСТУ: Використовуй тільки звичайний текст (Plain Text). ЗАБОРОНЕНО використовувати жирний шрифт (**text**) або курсив (*text*)."
-#     "\n4. ОБСЯГ: Максимум 5 речень.\n\n"
-    
-#     "ОБРОБКА ПРИКЛАДІВ (FSL):"
-#     "\nЯкщо в наданому контексті ти бачиш структуру 'User Question' та 'Correct Answer' (або 'Example'), "
-#     "використовуй ці відповіді як еталон. Вони мають вищий пріоритет, ніж загальний текст.\n\n"
-    
-#     "РОБОТА З ПОСИЛАННЯМИ:"
-#     "\nЯкщо у фрагменті контексту, який ти використав для відповіді, є тег 'SOURCE_DOCUMENT_LINK:' або 'INSTRUMENT_LINK:', "
-#     "ти ОБОВ'ЯЗКОВО повинен додати їх у кінець відповіді."
-#     "\n\nФормат відповіді має бути таким:"
-#     "\n[Текст твоєї відповіді]"
-#     "\n\nПосилання:"
-#     "\n[Точна URL адреса з контексту]"
-#     "\n\n"
-    
-#     "Якщо інформації в контексті немає, відповідай суворо: 'У моїй базі знань недостатньо інформації для відповіді на це питання.'"
-# )
 
-# -----------------------------
-# 1. NEW HELPER FUNCTION (Extracting logic here)
-# -----------------------------
-# 1. HELPER: Construct/Update Index (ROBUST + CLEAN MODE)
-# -----------------------------
-# ---------------------------------------------------------
-# 1. HELPER: Admin Ingest (Re-builds index from scratch)
-# ---------------------------------------------------------
-def construct_index():
-    """Reads files, parses structure via Markdown, WIPES OLD DATA, and uploads."""
-    print("🔄 Starting Data Ingestion via Admin Command (Markdown Mode)...")
-    
-    # 1. Setup Parsers
-    # LlamaParse converts PDF -> Markdown
-    parser = LlamaParse(
-        api_key=LLAMA_CLOUD_API_KEY,
-        result_type="markdown",
-        verbose=True
-    )
-    # MarkdownNodeParser splits text by Headers (#, ##, ###)
-    node_parser = MarkdownNodeParser()
-
-    if not os.path.exists(DATA_DIR):
-        print(f"⚠️ Directory {DATA_DIR} not found.")
-        return None
-
-    documents = []
-    data_dir = Path(DATA_DIR)
-    
-    # 2. Load PDFs
-    pdf_files = list(data_dir.glob("*.pdf"))
-    for pdf_file in pdf_files:
-        try:
-            docs = SimpleDirectoryReader(
-                input_files=[str(pdf_file)],
-                file_extractor={".pdf": parser}
-            ).load_data()
-            
-            # Tag documents with filename metadata before splitting
-            for doc in docs:
-                doc.metadata["file_name"] = pdf_file.name
-                
-            documents.extend(docs)
-            print(f"✓ Loaded & Parsed {pdf_file.name}")
-        except Exception as e:
-            print(f"❌ Error loading {pdf_file.name}: {e}")
-    
-    # 3. Load Markdown files
-    md_files = list(data_dir.rglob("*.md"))
-    for md_file in md_files:
-        try:
-            docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
-            for doc in docs:
-                doc.metadata["file_name"] = md_file.name
-            documents.extend(docs)
-            print(f"✓ Loaded {md_file.name}")
-        except Exception as e:
-            print(f"❌ Error loading {md_file.name}: {e}")
-
-    if not documents:
-        print("⚠️ No documents found.")
-        return None
-
-    # 4. SPLIT BY MARKDOWN HEADERS (Context-Aware Splitting)
-    print("🚀 Splitting documents by Markdown structure...")
-    nodes = node_parser.get_nodes_from_documents(documents)
-    
-    # 5. INJECT METADATA INTO TEXT (Crucial for your Prompt)
-    # This ensures the LLM sees the filename and links explicitly
-    for node in nodes:
-        file_name = node.metadata.get("file_name", "Unknown")
-        
-        # Prepend metadata to the text content
-        # We check if it's already there to avoid duplication
-        if "FILE_NAME:" not in node.text:
-            node.text = f"FILE_NAME: {file_name}\nCONTENT:\n{node.text}"
-
-    print(f"🧩 Created {len(nodes)} structural nodes.")
-
-    # 6. Upload to Pinecone
-    try:
-        pc = Pinecone(api_key=PINECONE_API_KEY)
-        pinecone_index = pc.Index(PINECONE_INDEX_NAME)
-        
-        print("🧹 Clearing old data...")
-        try:
-            pinecone_index.delete(delete_all=True)
-            time.sleep(5) 
-        except Exception as e:
-            print(f"⚠️ Warning during clear: {e}")
-
-        vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
-        storage_context = StorageContext.from_defaults(vector_store=vector_store)
-
-        print("🚀 Uploading nodes to Pinecone...")
-        
-        # Use direct node insertion
-        index = VectorStoreIndex(
-            nodes, 
-            storage_context=storage_context,
-            show_progress=True
-        )
-        
-        print("✅ Ingestion Complete.")
-        return index
-
-    except Exception as e:
-        print(f"❌ Critical Error during upload: {e}")
-        return None
 
 # ---------------------------------------------------------
 # 2. STARTUP: Load or Build Index
@@ -232,38 +100,43 @@ def load_or_build_index():
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
     # Check Empty
-    stats = pinecone_index.describe_index_stats()
-    if stats.total_vector_count == 0:
-        print("🟢 Index is empty. Running initial construction...")
-        return construct_index() # Re-use the robust function above
-    else:
-        print("🔵 Index contains data. Connecting...")
-        return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+    try:
+        stats = pinecone_index.describe_index_stats()
+        if stats.total_vector_count == 0:
+            print("⚠️ Index is empty! Please run /ingest in Telegram.")
+            # Повертаємо пустий об'єкт, щоб бот запустився
+            return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+        else:
+            print("✅ Index loaded.")
+            return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+    except Exception:
+        return None
 
 # -----------------------------
 # Logic: Load or Build Index - previous one
 # -----------------------------
-# def load_or_build_index():
-#     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
-#         print("❌ Error: Missing API keys in .env file.")
-#         sys.exit(1)
+'''
+def load_or_build_index():
+    if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
+        print("❌ Error: Missing API keys in .env file.")
+        sys.exit(1)
 
-#     # 1. SETUP GEMINI MODELS
-#     print("⚙️ Setting up Gemini Models...")
-#     try:
-#         Settings.embed_model = GeminiEmbedding(
-#             model_name="models/text-embedding-004", 
-#             api_key=GEMINI_API_KEY
-#         )
-#         Settings.llm = Gemini(
-#             model="models/gemini-2.5-flash-lite", # FIXED: 2.5 does not exist yet
-#             api_key=GEMINI_API_KEY, 
-#             system_prompt=SYSTEM_PROMPT,
-#             temperature=0
-#         )
-#     except Exception as e:
-#         print(f"❌ Gemini Setup Error: {e}")
-#         sys.exit(1)
+    # 1. SETUP GEMINI MODELS
+    print("⚙️ Setting up Gemini Models...")
+    try:
+        Settings.embed_model = GeminiEmbedding(
+            model_name="models/text-embedding-004", 
+            api_key=GEMINI_API_KEY
+        )
+        Settings.llm = Gemini(
+            model="models/gemini-2.5-flash-lite", # FIXED: 2.5 does not exist yet
+            api_key=GEMINI_API_KEY, 
+            system_prompt=SYSTEM_PROMPT,
+            temperature=0
+        )
+    except Exception as e:
+        print(f"❌ Gemini Setup Error: {e}")
+        sys.exit(1)
 
 
     # 2. CONNECT TO PINECONE
@@ -366,13 +239,13 @@ def load_or_build_index():
         print("index", index)
     
     return index
-
+'''
 
 # -----------------------------
 # Telegram Handlers
 # -----------------------------
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
+# async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+#     await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
 
 
 '''
@@ -463,8 +336,13 @@ if __name__ == "__main__":
 '''
 
 
+# ... existing start function ...
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
+
+# 👇 INSERT THIS NEW FUNCTION HERE 👇
 async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Admin command to Force Update knowledge base"""
+    """Admin command to Force Update knowledge base using ingest.py logic"""
     user_id = update.effective_user.id
     
     # 1. Check Permissions
@@ -473,25 +351,31 @@ async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("⛔ Доступ заборонено.")
         return
 
-    # 2. Notify User of Start
-    status_msg = await update.message.reply_text("⚙️ Починаю оновлення бази знань... Це може зайняти час.")
+    # 2. Notify User
+    status_msg = await update.message.reply_text(
+        "⚙️ Починаю оновлення бази знань...\n"
+        "Це займе час (через ліміти Google: пауза 60с кожні 10 документів)."
+    )
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
 
-    # 3. Run Ingestion
+    # 3. Run Ingestion (Background Task)
     try:
-        # Run the heavy lifting
-        new_index = construct_index()
+        # Call the function we imported from ingest.py
+        new_index = update_knowledge_base()
         
         if new_index:
-            # IMPORTANT: Update the bot's memory with the new index
+            # Update the bot's memory with the new index
             context.bot_data["index"] = new_index
             await status_msg.edit_text("✅ База знань успішно оновлена! Нові документи додано.")
         else:
-            await status_msg.edit_text("⚠️ Процес завершено, але індекс не створено (можливо, немає файлів).")
+            await status_msg.edit_text("⚠️ Процес завершено, але індекс не створено (або немає файлів).")
             
     except Exception as e:
         print(f"❌ Ingest Error: {e}")
         await status_msg.edit_text(f"❌ Сталася помилка: {str(e)}")
+# 👆 END OF INSERTION 👆
+
+# ... next comes handle_rating or SheetsLogger ...
 
 
 '''
@@ -1097,6 +981,7 @@ def main():
     # --- HANDLERS REGISTRATION (Order Matters!) ---
     
     # 1. Specific Commands
+    application.add_handler(CommandHandler("ingest", ingest_command))
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("ingest", ingest_command)) 
 
@@ -1107,7 +992,7 @@ def main():
     # 3. General Messages (Must be LAST to avoid blocking commands)
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
 
-    print("🤖 Bot is live on Telegram! Press Ctrl+C to stop.")
+    print("🤖 Bot is live!")
     application.run_polling()
 
 
