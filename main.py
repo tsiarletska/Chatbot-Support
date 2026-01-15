@@ -39,7 +39,7 @@ load_dotenv()
 
 # for the memory
 from collections import defaultdict
-# from ingest import update_knowledge_base
+# from ingest import ingest
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
