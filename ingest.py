@@ -1,5 +1,5 @@
 # ingest.py
-'''
+
 import os
 import sys
 from pathlib import Path
@@ -146,8 +146,11 @@ def ingest():
 
 if __name__ == "__main__":
     ingest()
-'''
 
+
+
+
+''' - the one used for the ingestion via the telegram
 
 # ingest.py
 import os
@@ -303,3 +306,4 @@ def update_knowledge_base():
 
 if __name__ == "__main__":
     update_knowledge_base()
+    '''
