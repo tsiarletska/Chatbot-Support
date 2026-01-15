@@ -39,7 +39,7 @@ load_dotenv()
 
 # for the memory
 from collections import defaultdict
-from ingest import update_knowledge_base
+# from ingest import update_knowledge_base
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
@@ -341,35 +341,35 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # 👇 INSERT THIS NEW FUNCTION HERE 👇
 
-async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Admin command to Force Update knowledge base"""
-    user_id = update.effective_user.id
+# async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+#     """Admin command to Force Update knowledge base"""
+#     user_id = update.effective_user.id
     
-    # 1. Check Permissions
-    if user_id not in ADMIN_IDS:
-        await update.message.reply_text("⛔ Доступ заборонено.")
-        return
+#     # 1. Check Permissions
+#     if user_id not in ADMIN_IDS:
+#         await update.message.reply_text("⛔ Доступ заборонено.")
+#         return
 
-    status_msg = await update.message.reply_text("⚙️ Починаю оновлення бази знань... Це може зайняти хвилину.")
-    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
+#     status_msg = await update.message.reply_text("⚙️ Починаю оновлення бази знань... Це може зайняти хвилину.")
+#     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
 
-    try:
-        # 2. Run the synchronous ingest function
-        # Note: In a production bot with heavy data, you might want to wrap this 
-        # in asyncio.to_thread to prevent blocking the bot, but for admin tasks it's okay.
-        new_index = update_knowledge_base()
+#     try:
+#         # 2. Run the synchronous ingest function
+#         # Note: In a production bot with heavy data, you might want to wrap this 
+#         # in asyncio.to_thread to prevent blocking the bot, but for admin tasks it's okay.
+#         new_index = update_knowledge_base()
         
-        if new_index:
-            # 3. CRITICAL: Update the running bot's memory with the new index
-            context.bot_data["index"] = new_index
-            await status_msg.edit_text(f"✅ База знань оновлена! Індекс перезавантажено.")
-            print("✅ Bot memory updated with new index.")
-        else:
-            await status_msg.edit_text("⚠️ Документи не знайдено або індекс пустий.")
+#         if new_index:
+#             # 3. CRITICAL: Update the running bot's memory with the new index
+#             context.bot_data["index"] = new_index
+#             await status_msg.edit_text(f"✅ База знань оновлена! Індекс перезавантажено.")
+#             print("✅ Bot memory updated with new index.")
+#         else:
+#             await status_msg.edit_text("⚠️ Документи не знайдено або індекс пустий.")
             
-    except Exception as e:
-        print(f"❌ Ingest Error: {e}")
-        await status_msg.edit_text(f"❌ Помилка під час оновлення: {str(e)}")
+#     except Exception as e:
+#         print(f"❌ Ingest Error: {e}")
+#         await status_msg.edit_text(f"❌ Помилка під час оновлення: {str(e)}")
 
 
 
@@ -1013,7 +1013,7 @@ def main():
     # --- HANDLERS REGISTRATION (Order Matters!) ---
     
     # 1. Specific Commands
-    application.add_handler(CommandHandler("ingest", ingest_command))
+    # application.add_handler(CommandHandler("ingest", ingest_command))
     application.add_handler(CommandHandler("start", start))
 
 
