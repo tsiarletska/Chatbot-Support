@@ -297,6 +297,8 @@ def load_or_build_index():
                 input_files=[str(pdf_file)],
                 file_extractor={".pdf": parser}
             ).load_data()
+            for doc in docs:
+                doc.text = f"FILE_NAME: {pdf_file.name}\nCONTENT:\n{doc.text}"
             documents.extend(docs)
             print(f"✓ Loaded {pdf_file.name}")
         
@@ -305,6 +307,8 @@ def load_or_build_index():
             docs = SimpleDirectoryReader(
                 input_files=[str(md_file)]
             ).load_data()
+            for doc in docs:
+                doc.text = f"FILE_NAME: {md_file.name}\nCONTENT:\n{doc.text}"
             documents.extend(docs)
             print(f"✓ Loaded {md_file.name}")
         
