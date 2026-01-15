@@ -573,7 +573,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("Вибачте, сталася помилка при обробці запиту.")
 
 '''
-
+'''
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
     user_id = update.effective_user.id
@@ -800,6 +800,100 @@ class SheetsLogger:
         except Exception as e:
             print(f"❌ Rating update error: {e}")
             return False
+
+
+'''
+async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_q = update.message.text
+    user_id = update.effective_user.id
+    username = update.effective_user.username
+    
+    print(f"📩 User {user_id}: {user_q}")
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    if not context.bot_data.get("index"):
+        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше.")
+        return
+
+    # --- 1. CONFIGURATION CHANGE: Lower cutoff to 0.55 ---
+    query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=10,  
+        response_mode="compact",
+        node_postprocessors=[
+            SimilarityPostprocessor(similarity_cutoff=0.55) # Lowered from 0.7
+        ]
+    )
+    
+    # Build Context Memory
+    conversations = context.bot_data["conversations"]
+    history = conversations[user_id]
+    
+    contextual_query = user_q
+    if history:
+        context_msgs = history[-6:]
+        contextual_query = (
+            "Conversation history:\n" +
+            "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs[-3:]]) +
+            f"\n\nCurrent question: {user_q}"
+        )
+    
+    # --- 2. RETRY LOGIC + DEBUGGING ---
+    max_retries = 3
+    response_text = ""
+    
+    for attempt in range(max_retries):
+        try:
+            response = query_engine.query(contextual_query)
+            
+            # --- DEBUGGING: PRINT WHAT WAS FOUND ---
+            print(f"\n🔎 RETRIEVAL LOG for question: '{user_q}'")
+            if not response.source_nodes:
+                print("   ❌ NO MATCHES FOUND (Score < 0.55)")
+            
+            for node in response.source_nodes:
+                # Extract filename if possible
+                content_sample = node.text[:100].replace('\n', ' ')
+                print(f"   Score: {node.score:.3f} | {content_sample}...")
+            print("--------------------------------------------------\n")
+            # ---------------------------------------
+
+            response_text = str(response)
+            break 
+            
+        except Exception as e:
+            error_msg = str(e)
+            if "429" in error_msg or "Quota" in error_msg:
+                if attempt < max_retries - 1:
+                    print(f"⚠️ Quota hit. Waiting 30s... (Attempt {attempt+1})")
+                    time.sleep(30)
+                    continue
+                else:
+                    await update.message.reply_text("⏳ Сервер перевантажений.")
+                    return
+            else:
+                print(f"❌ Query Error: {e}")
+                await update.message.reply_text("Вибачте, сталася технічна помилка.")
+                return
+
+    # Save History
+    history.append({"q": user_q, "a": response_text[:200]})
+    if len(history) > 10: history.pop(0)
+    
+    # Send Response
+    try:
+        await update.message.reply_text(response_text, parse_mode="Markdown")
+    except Exception:
+        await update.message.reply_text(response_text)
+    
+    # Logging & Rating (Keep existing code)
+    try:
+        sheets_logger = context.bot_data.get("sheets_logger")
+        if sheets_logger:
+            context.user_data['last_interaction_row'] = sheets_logger.log_interaction(user_id, username, user_q, response_text)
+    except Exception: pass
+    
+    keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
+    await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
 
 
 
