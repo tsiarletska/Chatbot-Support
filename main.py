@@ -104,8 +104,10 @@ SYSTEM_PROMPT = (
 # -----------------------------
 # 1. NEW HELPER FUNCTION (Extracting logic here)
 # -----------------------------
+# 1. HELPER: Construct/Update Index (ROBUST + CLEAN MODE)
+# -----------------------------
 def construct_index():
-    """Reads files and uploads to Pinecone with Rate Limit Protection."""
+    """Reads files, WIPES OLD DATA, and uploads to Pinecone with Rate Limit Protection."""
     print("🔄 Starting Data Ingestion...")
     
     # 1. Setup Parser
@@ -153,6 +155,18 @@ def construct_index():
     try:
         pc = Pinecone(api_key=PINECONE_API_KEY)
         pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+        
+        # --- NEW BLOCK: WIPE OLD DATA ---
+        print("🧹 Clearing old data from Pinecone to prevent duplicates...")
+        try:
+            pinecone_index.delete(delete_all=True)
+            print("✅ Index cleared.")
+            # Sleep briefly to ensure Pinecone processes the deletion
+            time.sleep(5) 
+        except Exception as e:
+            print(f"⚠️ Warning during clear (might be empty already): {e}")
+        # --------------------------------
+
         vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
         storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
@@ -184,7 +198,7 @@ def construct_index():
                 
         print("✅ Ingestion Complete. Data is in the cloud.")
         print("⏳ Cooling down for 60 seconds to reset API quota...")
-        time.sleep(60) # <--- ADD THIS
+        time.sleep(60)
         print("✅ Ready for questions!")
         
         return index
