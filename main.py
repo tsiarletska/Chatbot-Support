@@ -697,7 +697,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text("Оцініть відповідь:", reply_markup=reply_markup)
 
-
+'''
 
 # ADD NEW HANDLER for rating callbacks
 async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -833,6 +833,105 @@ class SheetsLogger:
         except Exception as e:
             print(f"❌ Rating update error: {e}")
             return False
+
+
+
+async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_q = update.message.text
+    user_id = update.effective_user.id
+    username = update.effective_user.username or "Unknown"
+    
+    print(f"📩 User {user_id}: {user_q}")
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    # 1. Check Index
+    if not context.bot_data.get("index"):
+        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше або зверніться до адміна.")
+        return
+
+    # 2. Setup Query Engine (With stricter cutoff)
+    # Using 0.65 because Markdown nodes are cleaner and should match better
+    query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=5,  
+        response_mode="compact",
+        node_postprocessors=[
+            SimilarityPostprocessor(similarity_cutoff=0.65) 
+        ]
+    )
+    
+    # 3. Build Conversation Context
+    conversations = context.bot_data["conversations"]
+    history = conversations[user_id]
+    
+    contextual_query = user_q
+    if history:
+        # Include last 2 turns (User+Bot) for context
+        context_msgs = history[-4:] 
+        history_text = "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs])
+        contextual_query = f"Previous conversation:\n{history_text}\n\nCurrent Question: {user_q}"
+    
+    # 4. Attempt Retrieval & Response
+    response_text = ""
+    try:
+        response = query_engine.query(contextual_query)
+        
+        # Debugging Retrieval
+        if not response.source_nodes:
+            print("   ❌ No nodes above 0.65 similarity found.")
+        else:
+            print(f"   ✅ Found {len(response.source_nodes)} nodes.")
+            
+        response_text = str(response)
+
+        # Send to User
+        try:
+            await update.message.reply_text(response_text, parse_mode="Markdown")
+        except Exception:
+            # Fallback if Markdown parsing fails (common with special chars)
+            await update.message.reply_text(response_text)
+
+        # Update Local History
+        history.append({"q": user_q, "a": response_text[:200]})
+        if len(history) > 10: history.pop(0)
+
+    except Exception as e:
+        print(f"❌ Query Error: {e}")
+        error_msg = str(e).lower()
+        if "429" in error_msg or "quota" in error_msg:
+            await update.message.reply_text("⏳ Сервер перевантажений. Спробуйте через хвилину.")
+        else:
+            await update.message.reply_text("Вибачте, я не знайшов інформації у базі знань або сталася помилка.")
+        return # Stop here if query failed
+
+    # 5. SAFE LOGGING (Try-Except Block)
+    # This ensures the bot doesn't crash if Google Sheets API fails
+    try:
+        sheets_logger = context.bot_data.get("sheets_logger")
+        if sheets_logger:
+            row_number = sheets_logger.log_interaction(
+                user_id=user_id,
+                username=username,
+                question=user_q,
+                answer=response_text
+            )
+            # Save row number for rating callback
+            if row_number:
+                context.user_data['last_interaction_row'] = row_number
+        else:
+            print("⚠️ Logging skipped: Logger not initialized.")
+            
+    except Exception as e:
+        print(f"⚠️ Non-critical Logging Error: {e}")
+        # We do NOT return here, we continue to show the rating buttons
+
+    # 6. Show Rating Buttons
+    keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
+    await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
+
+
+
+
+
 
 
 '''
@@ -1061,3 +1160,4 @@ def main():
 if __name__ == "__main__":
     from telegram.ext import CallbackQueryHandler 
     main()
+    '''
