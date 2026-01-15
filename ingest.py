@@ -1,5 +1,5 @@
 # ingest.py
-'''
+
 import os
 import sys
 from pathlib import Path
@@ -146,36 +146,43 @@ def ingest():
 
 if __name__ == "__main__":
     ingest()
+
+
 '''
-
-
 # ingest.py
 
+# ingest.py
 import os
 import sys
+import time
 from pathlib import Path
 from dotenv import load_dotenv
 from pinecone import Pinecone, ServerlessSpec
 from llama_index.vector_stores.pinecone import PineconeVectorStore
 from llama_index.core import VectorStoreIndex, StorageContext, SimpleDirectoryReader, Settings
 from llama_index.embeddings.gemini import GeminiEmbedding
+from llama_index.core.node_parser import MarkdownNodeParser
+from tqdm import tqdm  # Progress bar
 
 # Load environment variables
 load_dotenv()
 
-# Configuration
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 INDEX_NAME = "hr-bot"
 DATA_DIR = "./data"
 
-def update_knowledge_base():
-    """
-    Re-processes documents, updates Pinecone, and returns the fresh Index.
-    """
-    print("🚀 Starting Knowledge Base Update...")
+# ---------------------------------------------------------
+# CONFIGURATION
+# ---------------------------------------------------------
+BATCH_SIZE = 10      # Process 10 chunks at a time
+PAUSE_SECONDS = 65   # Wait 65 seconds (slightly > 1 min) to reset quota
+# ---------------------------------------------------------
 
-    # 1. Initialize Settings (Ensure they are set)
+def update_knowledge_base():
+    print("🚀 Starting SAFE Knowledge Base Update...")
+
+    # 1. Setup Models
     embed_model = GeminiEmbedding(
         model_name="models/text-embedding-004", 
         api_key=GEMINI_API_KEY
@@ -185,64 +192,82 @@ def update_knowledge_base():
     # 2. Connect to Pinecone
     pc = Pinecone(api_key=PINECONE_API_KEY)
     
-    # Check/Create Index
-    existing_indexes = [index.name for index in pc.list_indexes()]
-    if INDEX_NAME not in existing_indexes:
+    # Create Index if not exists
+    if INDEX_NAME not in [index.name for index in pc.list_indexes()]:
         print(f"🔧 Creating Pinecone index: {INDEX_NAME}")
-        try:
-            pc.create_index(
-                name=INDEX_NAME,
-                dimension=768, # Dimension for text-embedding-004
-                metric="cosine",
-                spec=ServerlessSpec(cloud='aws', region='us-east-1')
-            )
-        except Exception as e:
-            print(f"❌ Failed to create index: {e}")
-            raise e # Raise exception so Bot knows it failed
+        pc.create_index(
+            name=INDEX_NAME,
+            dimension=768, 
+            metric="cosine",
+            spec=ServerlessSpec(cloud='aws', region='us-east-1')
+        )
 
     pinecone_index = pc.Index(INDEX_NAME)
 
-    # 3. Clean the Index (Optional but recommended for full refresh)
-    # Be careful: This deletes everything in the index to ensure no duplicate stale data
+    # 3. Clear Old Data
     try:
-        stats = pinecone_index.describe_index_stats()
-        if stats.total_vector_count > 0:
-            print("🗑️  Clearing old index data for fresh ingestion...")
+        if pinecone_index.describe_index_stats().total_vector_count > 0:
+            print("🗑️  Clearing old index data...")
             pinecone_index.delete(delete_all=True)
+            time.sleep(5) # Give Pinecone a moment
     except Exception as e:
-        print(f"⚠️ Warning during index clearing: {e}")
+        print(f"⚠️ Warning during delete: {e}")
 
-    # 4. Load Documents
+    # 4. Load & Parse Documents (MANUALLY)
     print(f"📂 Reading files from {DATA_DIR}...")
-    if not os.path.exists(DATA_DIR):
-        raise FileNotFoundError(f"Directory {DATA_DIR} not found.")
-
     documents = SimpleDirectoryReader(DATA_DIR, recursive=True).load_data()
-    print(f"📘 Loaded {len(documents)} document chunks.")
-
+    
     if not documents:
-        print("⚠️ No documents found. Returning empty index.")
+        print("⚠️ No documents found.")
         return None
 
-    # 5. Create Vector Store & Index
-    # This automatically handles embedding generation and upserting to Pinecone
+    # Parse documents into Nodes (chunks) first
+    parser = MarkdownNodeParser()
+    nodes = parser.get_nodes_from_documents(documents)
+    print(f"🧩 Split documents into {len(nodes)} text chunks.")
+
+    # 5. Process Nodes with Rate Limiting
+    # We manually generate embeddings to control the speed
+    print(f"⏳ Processing in batches of {BATCH_SIZE} with {PAUSE_SECONDS}s pause...")
+    
+    total_batches = (len(nodes) + BATCH_SIZE - 1) // BATCH_SIZE
+    
+    for i in range(0, len(nodes), BATCH_SIZE):
+        batch = nodes[i : i + BATCH_SIZE]
+        batch_num = (i // BATCH_SIZE) + 1
+        
+        print(f"   🔹 Batch {batch_num}/{total_batches}: Embedding {len(batch)} nodes...")
+        
+        try:
+            # Generate embeddings for this batch
+            for node in batch:
+                node.embedding = embed_model.get_text_embedding(node.text)
+                
+            # If we are not at the very end, sleep to respect quota
+            if i + BATCH_SIZE < len(nodes):
+                print(f"   😴 Sleeping {PAUSE_SECONDS}s to reset Google Quota...")
+                time.sleep(PAUSE_SECONDS)
+                
+        except Exception as e:
+            print(f"❌ Error in batch {batch_num}: {e}")
+            # If we hit an error, wait longer and try to continue or raise
+            time.sleep(PAUSE_SECONDS * 2) 
+
+    # 6. Upload to Pinecone
+    # Now that nodes have embeddings, this step is fast and free of Google Quota
+    print("📤 Uploading vectors to Pinecone...")
     vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
-
-    print("🧠 Generating embeddings and uploading to Pinecone...")
-    try:
-        index = VectorStoreIndex.from_documents(
-            documents, 
-            storage_context=storage_context,
-            show_progress=True
-        )
-        print("✅ Ingestion Complete. Index is ready.")
-        return index
-        
-    except Exception as e:
-        print(f"❌ Error during LlamaIndex creation: {e}")
-        raise e
+    
+    index = VectorStoreIndex(
+        nodes, 
+        storage_context=storage_context
+    )
+    
+    print("✅ Ingestion Complete!")
+    return index
 
 if __name__ == "__main__":
-    # Allow running manually from CLI
     update_knowledge_base()
+
+'''
