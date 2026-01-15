@@ -41,7 +41,6 @@ load_dotenv()
 from collections import defaultdict
 from ingest import update_knowledge_base
 
-
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
@@ -341,39 +340,72 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
 
 # 👇 INSERT THIS NEW FUNCTION HERE 👇
+
 async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Admin command to Force Update knowledge base using ingest.py logic"""
+    """Admin command to Force Update knowledge base"""
     user_id = update.effective_user.id
     
     # 1. Check Permissions
     if user_id not in ADMIN_IDS:
-        print(f"⛔ Unauthorized access attempt by user {user_id}")
         await update.message.reply_text("⛔ Доступ заборонено.")
         return
 
-    # 2. Notify User
-    status_msg = await update.message.reply_text(
-        "⚙️ Починаю оновлення бази знань...\n"
-        "Це займе час (через ліміти Google: пауза 60с кожні 10 документів)."
-    )
+    status_msg = await update.message.reply_text("⚙️ Починаю оновлення бази знань... Це може зайняти хвилину.")
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
 
-    # 3. Run Ingestion (Background Task)
     try:
-        # Call the function we imported from ingest.py
+        # 2. Run the synchronous ingest function
+        # Note: In a production bot with heavy data, you might want to wrap this 
+        # in asyncio.to_thread to prevent blocking the bot, but for admin tasks it's okay.
         new_index = update_knowledge_base()
         
         if new_index:
-            # Update the bot's memory with the new index
+            # 3. CRITICAL: Update the running bot's memory with the new index
             context.bot_data["index"] = new_index
-            await status_msg.edit_text("✅ База знань успішно оновлена! Нові документи додано.")
+            await status_msg.edit_text(f"✅ База знань оновлена! Індекс перезавантажено.")
+            print("✅ Bot memory updated with new index.")
         else:
-            await status_msg.edit_text("⚠️ Процес завершено, але індекс не створено (або немає файлів).")
+            await status_msg.edit_text("⚠️ Документи не знайдено або індекс пустий.")
             
     except Exception as e:
         print(f"❌ Ingest Error: {e}")
-        await status_msg.edit_text(f"❌ Сталася помилка: {str(e)}")
-# 👆 END OF INSERTION 👆
+        await status_msg.edit_text(f"❌ Помилка під час оновлення: {str(e)}")
+
+
+
+# async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+#     """Admin command to Force Update knowledge base using ingest.py logic"""
+#     user_id = update.effective_user.id
+    
+#     # 1. Check Permissions
+#     if user_id not in ADMIN_IDS:
+#         print(f"⛔ Unauthorized access attempt by user {user_id}")
+#         await update.message.reply_text("⛔ Доступ заборонено.")
+#         return
+
+#     # 2. Notify User
+#     status_msg = await update.message.reply_text(
+#         "⚙️ Починаю оновлення бази знань...\n"
+#         "Це займе час (через ліміти Google: пауза 60с кожні 10 документів)."
+#     )
+#     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="upload_document")
+
+#     # 3. Run Ingestion (Background Task)
+#     try:
+#         # Call the function we imported from ingest.py
+#         new_index = update_knowledge_base()
+        
+#         if new_index:
+#             # Update the bot's memory with the new index
+#             context.bot_data["index"] = new_index
+#             await status_msg.edit_text("✅ База знань успішно оновлена! Нові документи додано.")
+#         else:
+#             await status_msg.edit_text("⚠️ Процес завершено, але індекс не створено (або немає файлів).")
+            
+#     except Exception as e:
+#         print(f"❌ Ingest Error: {e}")
+#         await status_msg.edit_text(f"❌ Сталася помилка: {str(e)}")
+# # 👆 END OF INSERTION 👆
 
 # ... next comes handle_rating or SheetsLogger ...
 
@@ -983,7 +1015,7 @@ def main():
     # 1. Specific Commands
     application.add_handler(CommandHandler("ingest", ingest_command))
     application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("ingest", ingest_command)) 
+
 
     # 2. Button Clicks (Callbacks)
     from telegram.ext import CallbackQueryHandler
