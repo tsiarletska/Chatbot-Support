@@ -17,6 +17,7 @@ from llama_index.core import SimpleDirectoryReader, VectorStoreIndex, Settings, 
 from llama_index.llms.gemini import Gemini
 from llama_index.embeddings.gemini import GeminiEmbedding
 from llama_index.core.postprocessor import SimilarityPostprocessor
+from llama_index.core.node_parser import MarkdownNodeParser
 
 # Parsing Import
 from llama_parse import LlamaParse
@@ -107,16 +108,22 @@ SYSTEM_PROMPT = (
 # -----------------------------
 # 1. HELPER: Construct/Update Index (ROBUST + CLEAN MODE)
 # -----------------------------
+# ---------------------------------------------------------
+# 1. HELPER: Admin Ingest (Re-builds index from scratch)
+# ---------------------------------------------------------
 def construct_index():
-    """Reads files, WIPES OLD DATA, and uploads to Pinecone with Rate Limit Protection."""
-    print("🔄 Starting Data Ingestion...")
+    """Reads files, parses structure via Markdown, WIPES OLD DATA, and uploads."""
+    print("🔄 Starting Data Ingestion via Admin Command (Markdown Mode)...")
     
-    # 1. Setup Parser
+    # 1. Setup Parsers
+    # LlamaParse converts PDF -> Markdown
     parser = LlamaParse(
         api_key=LLAMA_CLOUD_API_KEY,
         result_type="markdown",
         verbose=True
     )
+    # MarkdownNodeParser splits text by Headers (#, ##, ###)
+    node_parser = MarkdownNodeParser()
 
     if not os.path.exists(DATA_DIR):
         print(f"⚠️ Directory {DATA_DIR} not found.")
@@ -126,111 +133,137 @@ def construct_index():
     data_dir = Path(DATA_DIR)
     
     # 2. Load PDFs
-    for pdf_file in data_dir.glob("*.pdf"):
+    pdf_files = list(data_dir.glob("*.pdf"))
+    for pdf_file in pdf_files:
         try:
             docs = SimpleDirectoryReader(
                 input_files=[str(pdf_file)],
                 file_extractor={".pdf": parser}
             ).load_data()
+            
+            # Tag documents with filename metadata before splitting
+            for doc in docs:
+                doc.metadata["file_name"] = pdf_file.name
+                
             documents.extend(docs)
-            print(f"✓ Loaded {pdf_file.name}")
+            print(f"✓ Loaded & Parsed {pdf_file.name}")
         except Exception as e:
             print(f"❌ Error loading {pdf_file.name}: {e}")
     
-    # 3. Load Markdown
-    for md_file in data_dir.rglob("*.md"):
+    # 3. Load Markdown files
+    md_files = list(data_dir.rglob("*.md"))
+    for md_file in md_files:
         try:
             docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
+            for doc in docs:
+                doc.metadata["file_name"] = md_file.name
             documents.extend(docs)
             print(f"✓ Loaded {md_file.name}")
         except Exception as e:
             print(f"❌ Error loading {md_file.name}: {e}")
-    
+
     if not documents:
-        print("⚠️ No documents found to ingest.")
+        print("⚠️ No documents found.")
         return None
 
-    print(f"📄 Total chunks to process: {len(documents)}")
+    # 4. SPLIT BY MARKDOWN HEADERS (Context-Aware Splitting)
+    print("🚀 Splitting documents by Markdown structure...")
+    nodes = node_parser.get_nodes_from_documents(documents)
+    
+    # 5. INJECT METADATA INTO TEXT (Crucial for your Prompt)
+    # This ensures the LLM sees the filename and links explicitly
+    for node in nodes:
+        file_name = node.metadata.get("file_name", "Unknown")
+        
+        # Prepend metadata to the text content
+        # We check if it's already there to avoid duplication
+        if "FILE_NAME:" not in node.text:
+            node.text = f"FILE_NAME: {file_name}\nCONTENT:\n{node.text}"
 
-    # 4. Connect and Upload to Pinecone (SAFE LOOP)
+    print(f"🧩 Created {len(nodes)} structural nodes.")
+
+    # 6. Upload to Pinecone
     try:
         pc = Pinecone(api_key=PINECONE_API_KEY)
         pinecone_index = pc.Index(PINECONE_INDEX_NAME)
         
-        # --- NEW BLOCK: WIPE OLD DATA ---
-        print("🧹 Clearing old data from Pinecone to prevent duplicates...")
+        print("🧹 Clearing old data...")
         try:
             pinecone_index.delete(delete_all=True)
-            print("✅ Index cleared.")
-            # Sleep briefly to ensure Pinecone processes the deletion
             time.sleep(5) 
         except Exception as e:
-            print(f"⚠️ Warning during clear (might be empty already): {e}")
-        # --------------------------------
+            print(f"⚠️ Warning during clear: {e}")
 
         vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
         storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
-        # Initialize the index wrapper
-        index = VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+        print("🚀 Uploading nodes to Pinecone...")
         
-        print("🚀 Starting Smart Ingestion (Auto-Retry Mode)...")
+        # Use direct node insertion
+        index = VectorStoreIndex(
+            nodes, 
+            storage_context=storage_context,
+            show_progress=True
+        )
         
-        for i, doc in enumerate(documents):
-            max_retries = 3
-            for attempt in range(max_retries):
-                try:
-                    # Try to insert the document
-                    index.insert(doc)
-                    print(f"   ✓ Uploaded {i+1}/{len(documents)}")
-                    
-                    # Sleep 2 seconds after EVERY document to be safe
-                    time.sleep(2) 
-                    break # Success! Exit the retry loop
-                    
-                except Exception as e:
-                    error_msg = str(e)
-                    if "429" in error_msg or "Quota" in error_msg:
-                        print(f"   ⚠️ Rate Limit Hit on doc {i+1}. Sleeping 60s... (Attempt {attempt+1}/{max_retries})")
-                        time.sleep(60) # Wait 1 minute for quota to reset
-                    else:
-                        print(f"   ❌ Failed to upload doc {i+1}: {e}")
-                        break # Not a rate limit error, move to next doc
-                
-        print("✅ Ingestion Complete. Data is in the cloud.")
-        print("⏳ Cooling down for 60 seconds to reset API quota...")
-        time.sleep(60)
-        print("✅ Ready for questions!")
-        
+        print("✅ Ingestion Complete.")
         return index
+
     except Exception as e:
-        print(f"❌ Critical Error during Pinecone upload: {e}")
+        print(f"❌ Critical Error during upload: {e}")
         return None
 
-# -----------------------------
-# Logic: Load or Build Index
-# -----------------------------
+# ---------------------------------------------------------
+# 2. STARTUP: Load or Build Index
+# ---------------------------------------------------------
 def load_or_build_index():
     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
-        print("❌ Error: Missing API keys in .env file.")
+        print("❌ Error: Missing API keys.")
         sys.exit(1)
 
-    # 1. SETUP GEMINI MODELS
-    print("⚙️ Setting up Gemini Models...")
-    try:
-        Settings.embed_model = GeminiEmbedding(
-            model_name="models/text-embedding-004", 
-            api_key=GEMINI_API_KEY
-        )
-        Settings.llm = Gemini(
-            model="models/gemini-2.5-flash-lite", # FIXED: 2.5 does not exist yet
-            api_key=GEMINI_API_KEY, 
-            system_prompt=SYSTEM_PROMPT,
-            temperature=0
-        )
-    except Exception as e:
-        print(f"❌ Gemini Setup Error: {e}")
-        sys.exit(1)
+    # Setup Models
+    Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004", api_key=GEMINI_API_KEY)
+    Settings.llm = Gemini(model="models/gemini-2.5-flash-lite", api_key=GEMINI_API_KEY, system_prompt=SYSTEM_PROMPT, temperature=0)
+
+    # Connect Pinecone
+    pc = Pinecone(api_key=PINECONE_API_KEY)
+    pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+    vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+    storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+    # Check Empty
+    stats = pinecone_index.describe_index_stats()
+    if stats.total_vector_count == 0:
+        print("🟢 Index is empty. Running initial construction...")
+        return construct_index() # Re-use the robust function above
+    else:
+        print("🔵 Index contains data. Connecting...")
+        return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+
+# -----------------------------
+# Logic: Load or Build Index - previous one
+# -----------------------------
+# def load_or_build_index():
+#     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
+#         print("❌ Error: Missing API keys in .env file.")
+#         sys.exit(1)
+
+#     # 1. SETUP GEMINI MODELS
+#     print("⚙️ Setting up Gemini Models...")
+#     try:
+#         Settings.embed_model = GeminiEmbedding(
+#             model_name="models/text-embedding-004", 
+#             api_key=GEMINI_API_KEY
+#         )
+#         Settings.llm = Gemini(
+#             model="models/gemini-2.5-flash-lite", # FIXED: 2.5 does not exist yet
+#             api_key=GEMINI_API_KEY, 
+#             system_prompt=SYSTEM_PROMPT,
+#             temperature=0
+#         )
+#     except Exception as e:
+#         print(f"❌ Gemini Setup Error: {e}")
+#         sys.exit(1)
 
 
     # 2. CONNECT TO PINECONE
@@ -806,92 +839,92 @@ class SheetsLogger:
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
     user_id = update.effective_user.id
-    username = update.effective_user.username
+    username = update.effective_user.username or "Unknown"
     
     print(f"📩 User {user_id}: {user_q}")
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
 
+    # 1. Check Index
     if not context.bot_data.get("index"):
-        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше.")
+        await update.message.reply_text("🔴 Індекс не готовий. Спробуйте пізніше або зверніться до адміна.")
         return
 
-    # --- 1. CONFIGURATION CHANGE: Lower cutoff to 0.55 ---
+    # 2. Setup Query Engine (With stricter cutoff)
+    # Using 0.65 because Markdown nodes are cleaner and should match better
     query_engine = context.bot_data["index"].as_query_engine(
-        similarity_top_k=10,  
+        similarity_top_k=5,  
         response_mode="compact",
         node_postprocessors=[
-            SimilarityPostprocessor(similarity_cutoff=0.55) # Lowered from 0.7
+            SimilarityPostprocessor(similarity_cutoff=0.65) 
         ]
     )
     
-    # Build Context Memory
+    # 3. Build Conversation Context
     conversations = context.bot_data["conversations"]
     history = conversations[user_id]
     
     contextual_query = user_q
     if history:
-        context_msgs = history[-6:]
-        contextual_query = (
-            "Conversation history:\n" +
-            "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs[-3:]]) +
-            f"\n\nCurrent question: {user_q}"
-        )
+        # Include last 2 turns (User+Bot) for context
+        context_msgs = history[-4:] 
+        history_text = "\n".join([f"User: {h['q']}\nBot: {h['a']}" for h in context_msgs])
+        contextual_query = f"Previous conversation:\n{history_text}\n\nCurrent Question: {user_q}"
     
-    # --- 2. RETRY LOGIC + DEBUGGING ---
-    max_retries = 3
+    # 4. Attempt Retrieval & Response
     response_text = ""
-    
-    for attempt in range(max_retries):
-        try:
-            response = query_engine.query(contextual_query)
-            
-            # --- DEBUGGING: PRINT WHAT WAS FOUND ---
-            print(f"\n🔎 RETRIEVAL LOG for question: '{user_q}'")
-            if not response.source_nodes:
-                print("   ❌ NO MATCHES FOUND (Score < 0.55)")
-            
-            for node in response.source_nodes:
-                # Extract filename if possible
-                content_sample = node.text[:100].replace('\n', ' ')
-                print(f"   Score: {node.score:.3f} | {content_sample}...")
-            print("--------------------------------------------------\n")
-            # ---------------------------------------
-
-            response_text = str(response)
-            break 
-            
-        except Exception as e:
-            error_msg = str(e)
-            if "429" in error_msg or "Quota" in error_msg:
-                if attempt < max_retries - 1:
-                    print(f"⚠️ Quota hit. Waiting 30s... (Attempt {attempt+1})")
-                    time.sleep(30)
-                    continue
-                else:
-                    await update.message.reply_text("⏳ Сервер перевантажений.")
-                    return
-            else:
-                print(f"❌ Query Error: {e}")
-                await update.message.reply_text("Вибачте, сталася технічна помилка.")
-                return
-
-    # Save History
-    history.append({"q": user_q, "a": response_text[:200]})
-    if len(history) > 10: history.pop(0)
-    
-    # Send Response
     try:
-        await update.message.reply_text(response_text, parse_mode="Markdown")
-    except Exception:
-        await update.message.reply_text(response_text)
-    
-    # Logging & Rating (Keep existing code)
+        response = query_engine.query(contextual_query)
+        
+        # Debugging Retrieval
+        if not response.source_nodes:
+            print("   ❌ No nodes above 0.65 similarity found.")
+        else:
+            print(f"   ✅ Found {len(response.source_nodes)} nodes.")
+            
+        response_text = str(response)
+
+        # Send to User
+        try:
+            await update.message.reply_text(response_text, parse_mode="Markdown")
+        except Exception:
+            # Fallback if Markdown parsing fails (common with special chars)
+            await update.message.reply_text(response_text)
+
+        # Update Local History
+        history.append({"q": user_q, "a": response_text[:200]})
+        if len(history) > 10: history.pop(0)
+
+    except Exception as e:
+        print(f"❌ Query Error: {e}")
+        error_msg = str(e).lower()
+        if "429" in error_msg or "quota" in error_msg:
+            await update.message.reply_text("⏳ Сервер перевантажений. Спробуйте через хвилину.")
+        else:
+            await update.message.reply_text("Вибачте, я не знайшов інформації у базі знань або сталася помилка.")
+        return # Stop here if query failed
+
+    # 5. SAFE LOGGING (Try-Except Block)
+    # This ensures the bot doesn't crash if Google Sheets API fails
     try:
         sheets_logger = context.bot_data.get("sheets_logger")
         if sheets_logger:
-            context.user_data['last_interaction_row'] = sheets_logger.log_interaction(user_id, username, user_q, response_text)
-    except Exception: pass
-    
+            row_number = sheets_logger.log_interaction(
+                user_id=user_id,
+                username=username,
+                question=user_q,
+                answer=response_text
+            )
+            # Save row number for rating callback
+            if row_number:
+                context.user_data['last_interaction_row'] = row_number
+        else:
+            print("⚠️ Logging skipped: Logger not initialized.")
+            
+    except Exception as e:
+        print(f"⚠️ Non-critical Logging Error: {e}")
+        # We do NOT return here, we continue to show the rating buttons
+
+    # 6. Show Rating Buttons
     keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
     await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
 
