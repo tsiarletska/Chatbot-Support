@@ -1,10 +1,7 @@
-# HR Bot Reference Keywordss
-NOTE: These are hypothetical Q&A examples for training purposes only. 
-If these examples contradict the official policy documents, use the official policy documents.
+# HR Bot Cheat Sheet
 
-## Keywords: заробітна плата, зарплата, зп, питання щодо зарплати
-**User Question:** "Скільки людей в команді?"
-**Correct Answer:** У команді понад 40 людей.
+## Зарплата: Скільки людей в команді?
+У команді понад 50 людей. SOURCE_DOCUMENT_LINK:https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-63452
 
 ## Keywords: заробітна плата, зарплата, зп, питання щодо зарплати
 **User Question:** "До кого звертатись, якщо я маю питання щодо зарплати?"
