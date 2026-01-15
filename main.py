@@ -16,6 +16,7 @@ from llama_index.vector_stores.pinecone import PineconeVectorStore
 from llama_index.core import SimpleDirectoryReader, VectorStoreIndex, Settings, StorageContext
 from llama_index.llms.gemini import Gemini
 from llama_index.embeddings.gemini import GeminiEmbedding
+from llama_index.core.postprocessor import SimilarityPostprocessor
 
 # Parsing Import
 from llama_parse import LlamaParse
@@ -586,11 +587,19 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     # Configure Query Engine
-    query_engine = context.bot_data["index"].as_query_engine(
-        similarity_top_k=5,
-        response_mode="compact"
-    )
+    # query_engine = context.bot_data["index"].as_query_engine(
+    #     similarity_top_k=5,
+    #     response_mode="compact"
+    # )
 
+    query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=10,  
+        response_mode="compact",
+        node_postprocessors=[
+            SimilarityPostprocessor(similarity_cutoff=0.7) 
+        ]
+    )
+    
     # Build Context
     conversations = context.bot_data["conversations"]
     history = conversations[user_id]

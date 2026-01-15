@@ -1,5 +1,6 @@
 # HR Bot Reference Keywordss
-This document contains correct Keywordss of how to answer specific questions.
+NOTE: These are hypothetical Q&A examples for training purposes only. 
+If these examples contradict the official policy documents, use the official policy documents.
 
 ## Keywords: заробітна плата, зарплата, зп, питання щодо зарплати
 **User Question:** "Скільки людей в команді?"
