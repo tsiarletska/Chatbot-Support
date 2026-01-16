@@ -768,10 +768,10 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # 2. Setup Query Engine (With stricter cutoff)
     # Using 0.65 because Markdown nodes are cleaner and should match better
     query_engine = context.bot_data["index"].as_query_engine(
-        similarity_top_k=10,  
+        similarity_top_k=7,  
         response_mode="compact",
         node_postprocessors=[
-            SimilarityPostprocessor(similarity_cutoff=0.7) 
+            SimilarityPostprocessor(similarity_cutoff=0.65) 
         ]
     )
     
