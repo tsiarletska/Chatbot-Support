@@ -771,7 +771,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         similarity_top_k=6,  
         response_mode="compact",
         node_postprocessors=[
-            SimilarityPostprocessor(similarity_cutoff=0.65) 
+            SimilarityPostprocessor(similarity_cutoff=0.55) 
         ]
     )
     
