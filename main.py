@@ -224,7 +224,7 @@ class SheetsLogger:
                 time_str,
                 user_id,
                 # username or "N/A",
-                "null"
+                "null",
                 question,
                 answer[:500],  # Truncate long answers
                 "",  # Rating (empty initially)
