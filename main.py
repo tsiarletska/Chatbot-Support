@@ -3,8 +3,6 @@ import sys
 from dotenv import load_dotenv
 import json
 import pytz
-import asyncio
-from ingest_service import rebuild_index
 
 # Telegram Imports
 from telegram import Update
@@ -20,6 +18,10 @@ from llama_index.llms.gemini import Gemini
 from llama_index.embeddings.gemini import GeminiEmbedding
 from llama_index.core.postprocessor import SimilarityPostprocessor
 from llama_index.core.node_parser import MarkdownNodeParser
+
+
+import asyncio
+from ingest_service import rebuild_index
 
 # Parsing Import
 from llama_parse import LlamaParse
@@ -80,8 +82,6 @@ SYSTEM_PROMPT = (
 )
 
 
-
-
 # ---------------------------------------------------------
 # 2. STARTUP: Load or Build Index
 # ---------------------------------------------------------
@@ -121,10 +121,17 @@ def load_or_build_index():
 # -----------------------------
 # Telegram Handlers
 # -----------------------------
+# async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+#     await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
+
+
 
 # ... existing start function ...
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
+
+
+
 
 # ADD NEW HANDLER for rating callbacks
 async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -185,23 +192,7 @@ class SheetsLogger:
         self.client = gspread.authorize(creds)
         self.sheet = self.client.open_by_key(self.sheet_id).sheet1
         self._init_headers()
-    # def __init__(self):
-    #     self.creds_path = os.getenv("GOOGLE_SHEETS_CREDENTIALS")
-    #     self.sheet_id = os.getenv("GOOGLE_SHEET_ID")
-        
-    #     if not self.creds_path or not self.sheet_id:
-    #         raise ValueError("Missing GOOGLE_SHEETS_CREDENTIALS or GOOGLE_SHEET_ID in .env")
-        
-    #     scopes = [
-    #         'https://www.googleapis.com/auth/spreadsheets',
-    #         'https://www.googleapis.com/auth/drive'
-    #     ]
-    #     creds = Credentials.from_service_account_file(self.creds_path, scopes=scopes)
-    #     self.client = gspread.authorize(creds)
-        
-    #     self.sheet = self.client.open_by_key(self.sheet_id).sheet1
-        
-    #     self._init_headers()
+
     
     def _init_headers(self):
         """Create headers if sheet is empty"""
@@ -355,7 +346,6 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
     await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
 
-
 async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Admin command to rebuild the knowledge base."""
     user_id = update.effective_user.id
@@ -416,10 +406,7 @@ def main():
     # 1. Specific Commands
     # application.add_handler(CommandHandler("ingest", ingest_command))
     application.add_handler(CommandHandler("start", start))
-    # ADD THIS LINE:
     application.add_handler(CommandHandler("ingest", ingest_command))
-
-
     # 2. Button Clicks (Callbacks)
     from telegram.ext import CallbackQueryHandler
     application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
@@ -433,5 +420,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
