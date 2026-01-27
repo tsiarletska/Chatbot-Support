@@ -3,17 +3,17 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pinecone import Pinecone, ServerlessSpec
 from llama_index.vector_stores.pinecone import PineconeVectorStore
-from llama_index.core import VectorStoreIndex, StorageContext, SimpleDirectoryReader, Settings
+from llama_index.core import VectorStoreIndex, StorageContext, SimpleDirectoryReader, Settings, Document
 from llama_index.embeddings.gemini import GeminiEmbedding
 from llama_index.llms.gemini import Gemini
-from llama_parse import LlamaParse  # <-- ADD THIS
+from llama_parse import LlamaParse
 import time
 
 load_dotenv()
 
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")  # <-- ADD THIS
+LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")
 INDEX_NAME = "hr-bot"
 DATA_DIR = "./data"
 
@@ -28,13 +28,13 @@ SYSTEM_PROMPT = (
     "Використовуй ТІЛЬКИ інформацію з наданого контексту. Якщо відповіді немає в контексті, "
     "відповідай ТІЛЬКИ фразою: 'У моїй базі знань недостатньо інформації для відповіді на це питання.'\n\n"
     "КРИТИЧНО ВАЖЛИВО: Твоя відповідь ПОВИННА закінчуватись новим рядком зі ВСІМА знайденими посиланнями. "
-    "Якщо ти знаходиш тег 'FILE_NAME:' або 'SOURCE_DOCUMENT_LINK:' в контексті, ти ПОВИНЕН скопіювати назву файлу і перерахувати його під заголовком 'Посилання:'. "
+    "Якщо ти знаходиш тег 'FILE_NAME:' в контексті, ти ПОВИНЕН скопіювати назву файлу і перерахувати його під заголовком 'Посилання:'. "
 )
 
 def rebuild_index():
     print("🚀 Starting Admin Ingestion...")
 
-    # 1. Setup Models (BOTH embedding AND llm)
+    # 1. Setup Models
     Settings.embed_model = GeminiEmbedding(
         model_name="models/text-embedding-004", 
         api_key=GEMINI_API_KEY
@@ -67,7 +67,7 @@ def rebuild_index():
         if stats.get('total_vector_count', 0) > 0:
             print("🗑️ Clearing old index data...")
             pinecone_index.delete(delete_all=True)
-            time.sleep(2)  # Wait for deletion to complete
+            time.sleep(2)
     except Exception as e:
         print(f"⚠️ Warning during delete: {e}")
 
@@ -78,7 +78,7 @@ def rebuild_index():
         verbose=True
     )
 
-    # 5. Load Documents with Proper Parsing
+    # 5. Load Documents with Proper Text Injection
     print("📂 Reading files...")
     documents = []
     data_dir = Path(DATA_DIR)
@@ -93,11 +93,15 @@ def rebuild_index():
                 file_extractor={".pdf": parser}
             ).load_data()
             
+            # CREATE NEW DOCUMENTS with modified text
             for doc in docs:
-                doc.text = f"FILE_NAME: {pdf_file.name}\nCONTENT:\n{doc.text}"
-                doc.metadata["file_name"] = pdf_file.name
+                new_text = f"FILE_NAME: {pdf_file.name}\nCONTENT:\n{doc.text}"
+                new_doc = Document(
+                    text=new_text,
+                    metadata={**doc.metadata, "file_name": pdf_file.name}
+                )
+                documents.append(new_doc)
             
-            documents.extend(docs)
             print(f"   ✓ Loaded: {pdf_file.name}")
         except Exception as e:
             print(f"   ⚠️ Failed to parse {pdf_file.name}: {e}")
@@ -108,11 +112,15 @@ def rebuild_index():
         try:
             docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
             
+            # CREATE NEW DOCUMENTS with modified text
             for doc in docs:
-                doc.text = f"FILE_NAME: {md_file.name}\nCONTENT:\n{doc.text}"
-                doc.metadata["file_name"] = md_file.name
+                new_text = f"FILE_NAME: {md_file.name}\nCONTENT:\n{doc.text}"
+                new_doc = Document(
+                    text=new_text,
+                    metadata={**doc.metadata, "file_name": md_file.name}
+                )
+                documents.append(new_doc)
             
-            documents.extend(docs)
             print(f"   ✓ Loaded: {md_file.name}")
         except Exception as e:
             print(f"   ⚠️ Failed to load {md_file.name}: {e}")
