@@ -1,33 +1,54 @@
 import os
-import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from pinecone import Pinecone, ServerlessSpec
 from llama_index.vector_stores.pinecone import PineconeVectorStore
 from llama_index.core import VectorStoreIndex, StorageContext, SimpleDirectoryReader, Settings
 from llama_index.embeddings.gemini import GeminiEmbedding
+from llama_index.llms.gemini import Gemini
+from llama_parse import LlamaParse  # <-- ADD THIS
+import time
 
 load_dotenv()
 
-# Configuration
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")  # <-- ADD THIS
 INDEX_NAME = "hr-bot"
 DATA_DIR = "./data"
+
+SYSTEM_PROMPT = (
+    "Ти - HR асистент. Ти ЗАВЖДИ відповідаєш ВИКЛЮЧНО українською мовою. "
+    "НІКОЛИ не використовуй англійську або інші мови в своїх відповідях. "
+    "Обмеж свою відповідь максимум 5 короткими реченнями. "
+    "ПРАВИЛА ФОРМАТУВАННЯ:\n"
+    "- Використовуй простий дефіс '-' для списків. НЕ використовуй нумеровані списки (1., 2.).\n"
+    "- НЕ використовуй жирний текст (**текст**) або курсив всередині пунктів списку.\n"
+    "- Кожен пункт списку має бути на новому рядку.\n"
+    "Використовуй ТІЛЬКИ інформацію з наданого контексту. Якщо відповіді немає в контексті, "
+    "відповідай ТІЛЬКИ фразою: 'У моїй базі знань недостатньо інформації для відповіді на це питання.'\n\n"
+    "КРИТИЧНО ВАЖЛИВО: Твоя відповідь ПОВИННА закінчуватись новим рядком зі ВСІМА знайденими посиланнями. "
+    "Якщо ти знаходиш тег 'FILE_NAME:' або 'SOURCE_DOCUMENT_LINK:' в контексті, ти ПОВИНЕН скопіювати назву файлу і перерахувати його під заголовком 'Посилання:'. "
+)
 
 def rebuild_index():
     print("🚀 Starting Admin Ingestion...")
 
-    # 1. Setup Models
+    # 1. Setup Models (BOTH embedding AND llm)
     Settings.embed_model = GeminiEmbedding(
         model_name="models/text-embedding-004", 
         api_key=GEMINI_API_KEY
+    )
+    Settings.llm = Gemini(
+        model="models/gemini-2.5-flash-lite",
+        api_key=GEMINI_API_KEY,
+        system_prompt=SYSTEM_PROMPT,
+        temperature=0
     )
 
     # 2. Connect to Pinecone
     pc = Pinecone(api_key=PINECONE_API_KEY)
     
-    # Ensure Index Exists
     existing_indexes = [index.name for index in pc.list_indexes()]
     if INDEX_NAME not in existing_indexes:
         print(f"Creating index {INDEX_NAME}...")
@@ -46,38 +67,64 @@ def rebuild_index():
         if stats.get('total_vector_count', 0) > 0:
             print("🗑️ Clearing old index data...")
             pinecone_index.delete(delete_all=True)
+            time.sleep(2)  # Wait for deletion to complete
     except Exception as e:
         print(f"⚠️ Warning during delete: {e}")
 
-    # 4. Load Data & INJECT FILENAMES (The missing part!)
-    print("📂 Reading files and injecting metadata...")
+    # 4. Setup LlamaParse for PDFs
+    parser = LlamaParse(
+        api_key=LLAMA_CLOUD_API_KEY,
+        result_type="markdown",
+        verbose=True
+    )
+
+    # 5. Load Documents with Proper Parsing
+    print("📂 Reading files...")
     documents = []
     data_dir = Path(DATA_DIR)
     
-    # Loop through files manually to modify their text
-    for file_path in data_dir.rglob("*"):
-        if file_path.suffix.lower() in [".md", ".txt", ".pdf"]:
-            # Load the file
-            file_docs = SimpleDirectoryReader(input_files=[str(file_path)]).load_data()
+    # Process PDFs with LlamaParse
+    pdf_files = list(data_dir.rglob("*.pdf"))
+    for pdf_file in pdf_files:
+        print(f"   🔄 Parsing PDF: {pdf_file.name}")
+        try:
+            docs = SimpleDirectoryReader(
+                input_files=[str(pdf_file)],
+                file_extractor={".pdf": parser}
+            ).load_data()
             
-            for doc in file_docs:
-                # --- THIS IS THE CRITICAL RESTORED LOGIC ---
-                # We inject the filename so the LLM can see it in the context
-                # and follow your System Prompt instruction to cite sources.
-                file_name = file_path.name
-                doc.text = f"SOURCE_DOCUMENT_LINK: {file_name}\n\nCONTENT:\n{doc.text}"
-                
-                # Also ensure metadata is set correctly
-                doc.metadata["file_name"] = file_name
+            for doc in docs:
+                doc.text = f"FILE_NAME: {pdf_file.name}\nCONTENT:\n{doc.text}"
+                doc.metadata["file_name"] = pdf_file.name
             
-            documents.extend(file_docs)
-            print(f"   ✓ Processed: {file_path.name}")
+            documents.extend(docs)
+            print(f"   ✓ Loaded: {pdf_file.name}")
+        except Exception as e:
+            print(f"   ⚠️ Failed to parse {pdf_file.name}: {e}")
+    
+    # Process Markdown files
+    md_files = list(data_dir.rglob("*.md"))
+    for md_file in md_files:
+        try:
+            docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
+            
+            for doc in docs:
+                doc.text = f"FILE_NAME: {md_file.name}\nCONTENT:\n{doc.text}"
+                doc.metadata["file_name"] = md_file.name
+            
+            documents.extend(docs)
+            print(f"   ✓ Loaded: {md_file.name}")
+        except Exception as e:
+            print(f"   ⚠️ Failed to load {md_file.name}: {e}")
 
     if not documents:
-        return "❌ No documents found in ./data folder"
+        print("❌ No documents found")
+        return None
 
-    # 5. Build Index
-    print("🧠 Embeddings & Upserting...")
+    print(f"📄 Total documents loaded: {len(documents)}")
+
+    # 6. Build Index
+    print("🧠 Creating embeddings and uploading to Pinecone...")
     vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
@@ -87,5 +134,5 @@ def rebuild_index():
         show_progress=True
     )
     
-    print("✅ Ingestion complete.")
+    print("✅ Ingestion complete!")
     return index
