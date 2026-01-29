@@ -314,3 +314,6 @@ https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13892
 Ця зустріч НЕОБОВ'ЯЗКОВА!
 SOURCE_DOCUMENT_LINK: 
 https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13892
+
+
+hfhdhfhffdj
