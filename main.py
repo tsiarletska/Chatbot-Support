@@ -38,6 +38,7 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 warnings.filterwarnings("ignore", category=FutureWarning, module="llama_index.llms.gemini")
 warnings.filterwarnings("ignore", category=DeprecationWarning) # Suppress deprecation warnings
+from ingest_service import rebuild_index, SYSTEM_PROMPT # Import the prompt here!
 
 load_dotenv()
 
@@ -65,23 +66,6 @@ except ValueError:
 print(f"🔒 Loaded {len(ADMIN_IDS)} Admin IDs.")
 
 
-
-SYSTEM_PROMPT = (
-    "Ти - HR асистент. Ти ЗАВЖДИ відповідаєш ВИКЛЮЧНО українською мовою. "
-    "НІКОЛИ не використовуй англійську або інші мови в своїх відповідях. "
-    "Обмеж свою відповідь максимум 5 короткими реченнями. "
-    "ПРАВИЛА ФОРМАТУВАННЯ:\n"
-    "- Використовуй простий дефіс '-' для списків. НЕ використовуй нумеровані списки (1., 2.).\n"
-    "- НЕ використовуй жирний текст (**текст**) або курсив всередині пунктів списку.\n"
-    "- Кожен пункт списку має бути на новому рядку.\n"
-    "Використовуй ТІЛЬКИ інформацію з наданого контексту. Якщо відповіді немає в контексті, "
-    "відповідай ТІЛЬКИ фразою: 'У моїй базі знань недостатньо інформації для відповіді на це питання.'\n\n"
-    "КРИТИЧНО ВАЖЛИВО: Твоя відповідь ПОВИННА закінчуватись новим рядком зі ВСІМА знайденими посиланнями. "
-    "Якщо ти знаходиш тег 'INSTRUMENT_LINK:' або 'SOURCE_DOCUMENT_LINK:' в контексті, ти ПОВИНЕН скопіювати весь URL, який слідує за ним, точно як він є, і перерахувати його під заголовком 'Посилання:'. "
-    "Завжди надавай посилання, яке йде після 'SOURCE_DOCUMENT_LINK' з документа, де була знайдена інформація."
-)
-
-
 # ---------------------------------------------------------
 # 2. STARTUP: Load or Build Index
 # ---------------------------------------------------------
@@ -92,7 +76,11 @@ def load_or_build_index():
 
     # Setup Models
     Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004", api_key=GEMINI_API_KEY)
-    Settings.llm = Gemini(model="models/gemini-2.5-flash-lite", api_key=GEMINI_API_KEY, system_prompt=SYSTEM_PROMPT, temperature=0)
+    Settings.llm = Gemini(
+        model="models/gemini-2.5-flash-lite", 
+        api_key=GEMINI_API_KEY, 
+        system_prompt=SYSTEM_PROMPT, 
+        temperature=0)
 
     # Connect Pinecone
     pc = Pinecone(api_key=PINECONE_API_KEY)
@@ -128,7 +116,8 @@ def load_or_build_index():
 
 # ... existing start function ...
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Привіт! Я ваш HR-помічник. Запитайте мене про документи.")
+    await update.message.reply_text("Привіт! Я Ваш помічник по внутрішнім інструкціям. Не довіряйте мені на 100%, перевіряйте інформацію в якій сумніваєтесь." \
+    "Чітко формулюйте запитання та питайте посилання на інстукції в ClickUp для точної інформації.")
 
 
 
@@ -353,7 +342,7 @@ async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Check if user is Admin
     if user_id not in ADMIN_IDS:
-        await update.message.reply_text("⛔ У вас немає прав для виконання цієї команди.")
+        await update.message.reply_text("⛔ У вас немає відповідних прав для виконання цієї команди.")
         return
 
     status_msg = await update.message.reply_text("⏳ Починаю оновлення бази знань... Зачекайте.")
