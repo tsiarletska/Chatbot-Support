@@ -18,7 +18,7 @@ from llama_index.llms.gemini import Gemini
 from llama_index.embeddings.gemini import GeminiEmbedding
 from llama_index.core.postprocessor import SimilarityPostprocessor
 from llama_index.core.node_parser import MarkdownNodeParser
-
+from telegram import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 
 import asyncio
 from ingest_service import rebuild_index
@@ -114,13 +114,61 @@ def load_or_build_index():
 
 
 
-# ... existing start function ...
+'''
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Привіт! Я Ваш помічник по внутрішнім інструкціям. Не довіряйте мені на 100%, перевіряйте інформацію в якій сумніваєтесь." \
     "Чітко формулюйте запитання та питайте посилання на інстукції в ClickUp для точної інформації.")
+'''
 
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    
+    # Check if authorized
+    if user_id in context.bot_data.get("verified_users", []):
+        # This is where your original intro message goes!
+        await update.message.reply_text(
+            "Привіт! Я Ваш помічник по внутрішнім інструкціям. "
+            "Не довіряйте мені на 100%, перевіряйте інформацію в якій сумніваєтесь. "
+            "Чітко формулюйте запитання та питайте посилання на інструкції в ClickUp для точної інформації."
+        )
+        return
 
+    # If NOT authorized, show the security gate
+    contact_button = KeyboardButton(text="Надіслати номер телефону 📱", request_contact=True)
+    reply_markup = ReplyKeyboardMarkup([[contact_button]], one_time_keyboard=True, resize_keyboard=True)
+    
+    await update.message.reply_text(
+        "Вітаю! Цей бот доступний лише для співробітників компанії.\n"
+        "Будь ласка, підтвердіть свою особу через номер телефону, щоб продовжити.",
+        reply_markup=reply_markup
+    )
 
+async def handle_contact(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    contact = update.message.contact
+    user_id = update.effective_user.id
+    phone = contact.phone_number.replace("+", "")
+
+    sheets_logger = context.bot_data.get("sheets_logger")
+    
+    if sheets_logger and sheets_logger.is_phone_authorized(phone):
+        if "verified_users" not in context.bot_data:
+            context.bot_data["verified_users"] = []
+        
+        context.bot_data["verified_users"].append(user_id)
+        
+        await update.message.reply_text("✅ Авторизація успішна!", reply_markup=ReplyKeyboardRemove())
+        
+        # Send the "Disclaimer" right now so they can start immediately
+        await update.message.reply_text(
+            "Привіт! Я Ваш помічник по внутрішнім інструкціям. "
+            "Не довіряйте мені на 100%, перевіряйте інформацію в якій сумніваєтесь. "
+            "Я готовий відповідати на ваші питання!"
+        )
+    else:
+        await update.message.reply_text(
+            "❌ Вибачте, ваш номер не знайдено в базі. Зверніться до адміністратора.",
+            reply_markup=ReplyKeyboardRemove()
+        )
 
 # ADD NEW HANDLER for rating callbacks
 async def handle_rating(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -241,6 +289,22 @@ class SheetsLogger:
         except Exception as e:
             print(f"❌ Rating update error: {e}")
             return False
+        
+    def is_phone_authorized(self, phone_number):
+        """Check if phone number exists in 'Staff' tab"""
+        try:
+            # Open the 'Staff' tab
+            staff_sheet = self.client.open_by_key(self.sheet_id).worksheet("Staff")
+            # Get all phone numbers from Column B (index 2)
+            authorized_numbers = staff_sheet.col_values(2) 
+            
+            # Clean the input phone (remove + if present)
+            clean_phone = str(phone_number).replace("+", "")
+            
+            return clean_phone in authorized_numbers
+        except Exception as e:
+            print(f"❌ Error checking authorization: {e}")
+            return False
 
 
 
@@ -249,6 +313,13 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     username = update.effective_user.username or "Unknown"
     
+    # --- SECURITY CHECK START ---
+    # This was missing in your paste!
+    if user_id not in context.bot_data.get("verified_users", []):
+        await update.message.reply_text("🔒 Доступ обмежено. Будь ласка, використайте /start для авторизації.")
+        return
+    # --- SECURITY CHECK END ---
+
     print(f"📩 User {user_id}: {user_q}")
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
 
@@ -365,13 +436,14 @@ def main():
     if not TELEGRAM_TOKEN:
         raise RuntimeError("Missing TELEGRAM_TOKEN.")
 
+    # 1. Load Resources
     index = load_or_build_index()
 
     if index is None:
         print("⚠️ Bot started without index. Add files to ./data and restart.")
         return
 
-    # Sheets Logger
+    # 2. Initialize Logger
     try:
         sheets_logger = SheetsLogger()
         print("✅ Google Sheets logger initialized")
@@ -379,34 +451,33 @@ def main():
         print(f"⚠️ Could not initialize Sheets logger: {e}")
         sheets_logger = None
 
+    # 3. Build Application (ONLY ONCE!)
     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     
-    # Initialize Bot Data
+    # 4. Initialize Bot Data
     application.bot_data["index"] = index
     application.bot_data["sheets_logger"] = sheets_logger
     application.bot_data["conversations"] = defaultdict(list)
+    application.bot_data["verified_users"] = [] # Initialize empty list for auth
     
     print("✅ Bot data initialized:")
     print(f"   - Index: {application.bot_data.get('index') is not None}")
     print(f"   - Sheets logger: {application.bot_data.get('sheets_logger') is not None}")
-    print(f"   - Conversations: {application.bot_data.get('conversations') is not None}")
 
-    # --- HANDLERS REGISTRATION (Order Matters!) ---
+    # 5. Register Handlers
     
-    # 1. Specific Commands
-    # application.add_handler(CommandHandler("ingest", ingest_command))
+    # A. Commands & Auth
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("ingest", ingest_command))
-    # 2. Button Clicks (Callbacks)
-    from telegram.ext import CallbackQueryHandler
+    application.add_handler(MessageHandler(filters.CONTACT, handle_contact)) # Auth Handler
+    
+    # B. Interactive Elements
+    # (Move import to top of file if possible, but works here too)
+    from telegram.ext import CallbackQueryHandler 
     application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
 
-    # 3. General Messages (Must be LAST to avoid blocking commands)
+    # C. General Messages (MUST BE LAST)
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
 
     print("🤖 Bot is live!")
     application.run_polling()
-
-
-if __name__ == "__main__":
-    main()
