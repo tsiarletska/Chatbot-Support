@@ -570,3 +570,7 @@ def main():
 
     print("🤖 Bot is live!", flush=True)
     application.run_polling()
+
+
+if __name__ == "__main__":
+    main()
