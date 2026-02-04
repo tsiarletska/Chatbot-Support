@@ -349,7 +349,81 @@ class SheetsLogger:
             print(f"❌ Error checking authorization: {e}")
             return False
 
+async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_q = update.message.text
+    user_id = update.effective_user.id
+    
+    # 1. Security Check
+    if user_id not in context.bot_data.get("verified_users", []):
+        await update.message.reply_text("🔒 Доступ обмежено.")
+        return
+    
+    # 2. Index Check
+    if not context.bot_data.get("index"):
+        await update.message.reply_text("⚠️ Індекс відсутній. Запустіть /ingest")
+        return
 
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    try:
+        # 3. Query Engine
+        query_engine = context.bot_data["index"].as_query_engine(
+            similarity_top_k=5, # Increased context
+            response_mode="compact"
+        )
+        response = query_engine.query(user_q)
+        
+        # 4. Process AI Text (Escape HTML characters for safety)
+        ai_text = str(response).strip()
+        # We replace < and > to ensure the AI doesn't accidentally break HTML formatting
+        ai_text = ai_text.replace("<", "&lt;").replace(">", "&gt;")
+        
+        # 5. PROGRAMMATIC SOURCE APPENDING
+        found_sources = set()
+        for node in response.source_nodes:
+            file_name = node.node.metadata.get("file_name", None)
+            if file_name:
+                found_sources.add(file_name)
+
+        # 6. Format Final Response
+        final_response = ai_text
+
+        if found_sources:
+            # Use the mapper function we imported
+            links_html = "\n".join([f"🔗 {get_link_for_file(name)}" for name in found_sources])
+            
+            # We use HTML tags <b> and <i> because we are switching to HTML mode
+            final_response += f"\n\n<b>Джерела:</b>\n{links_html}"
+        else:
+            final_response += "\n\n<i>(Джерело не визначено автоматично)</i>"
+
+        # 7. SEND WITH HTML PARSE MODE (Crucial Change!)
+        await update.message.reply_text(
+            final_response, 
+            parse_mode="HTML", 
+            disable_web_page_preview=True # Keeps chat clean
+        )
+        
+        # 8. Logging
+        sheets_logger = context.bot_data.get("sheets_logger")
+        if sheets_logger:
+            row_number = sheets_logger.log_interaction(
+                user_id, "User", user_q, final_response
+            )
+            if row_number: context.user_data['last_interaction_row'] = row_number
+
+        # 9. Rating
+        keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
+        await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    except Exception as e:
+        print(f"❌ Error in answer: {e}", flush=True)
+        # Fallback: Send plain text if HTML fails
+        await update.message.reply_text("Вибачте, сталася технічна помилка при форматуванні.")
+
+
+
+'''
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
     user_id = update.effective_user.id
@@ -425,7 +499,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         print(f"❌ Error: {e}", flush=True)
         await update.message.reply_text("Вибачте, сталася помилка.")
 
-
+'''
 
 
 '''
