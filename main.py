@@ -441,7 +441,7 @@ def main():
 
     if index is None:
         print("⚠️ Bot started without index. Add files to ./data and restart.")
-        return
+        # return
 
     # 2. Initialize Logger
     try:
