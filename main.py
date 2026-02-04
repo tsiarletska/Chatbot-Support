@@ -337,8 +337,8 @@ class SheetsLogger:
         try:
             # Open the 'Staff' tab
             staff_sheet = self.client.open_by_key(self.sheet_id).worksheet("Staff")
-            # Get all phone numbers from Column B (index 2)
-            authorized_numbers = staff_sheet.col_values(2) 
+            # Get all phone numbers from Column С (index 3)
+            authorized_numbers = staff_sheet.col_values(3) 
             
             # Clean the input phone (remove + if present)
             clean_phone = str(phone_number).replace("+", "")
