@@ -69,6 +69,7 @@ print(f"🔒 Loaded {len(ADMIN_IDS)} Admin IDs.")
 # ---------------------------------------------------------
 # 2. STARTUP: Load or Build Index
 # ---------------------------------------------------------
+'''
 def load_or_build_index():
     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
         print("❌ Error: Missing API keys.")
@@ -99,6 +100,57 @@ def load_or_build_index():
             print("✅ Index loaded.")
             return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
     except Exception:
+        return None
+'''
+
+def load_or_build_index():
+    print("🔄 Connecting to Pinecone...") # Debug print
+    
+    if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
+        print("❌ Error: Missing API keys.")
+        sys.exit(1)
+
+    # Setup Models
+    Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004", api_key=GEMINI_API_KEY)
+    Settings.llm = Gemini(
+        model="models/gemini-2.5-flash-lite", 
+        api_key=GEMINI_API_KEY, 
+        system_prompt=SYSTEM_PROMPT, 
+        temperature=0
+    )
+
+    try:
+        # Connect to Pinecone
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        
+        # 1. CHECK IF INDEX EXISTS FIRST
+        # This prevents the hang if the index is missing
+        existing_indexes = [i.name for i in pc.list_indexes()]
+        print(f"👀 Found indexes: {existing_indexes}")
+
+        if PINECONE_INDEX_NAME not in existing_indexes:
+            print(f"⚠️ Index '{PINECONE_INDEX_NAME}' not found in your Pinecone account.")
+            print("🚀 Bot will start, but you MUST run /ingest to create it.")
+            return None
+
+        # 2. IF EXISTS, LOAD IT
+        pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+        vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+        storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+        # 3. CHECK STATS
+        stats = pinecone_index.describe_index_stats()
+        print(f"📊 Index Stats: {stats}")
+        
+        if stats.total_vector_count == 0:
+            print("⚠️ Index is empty! Please run /ingest in Telegram.")
+        else:
+            print("✅ Index loaded successfully.")
+
+        return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+
+    except Exception as e:
+        print(f"❌ Critical Error connecting to Pinecone: {e}")
         return None
 
 # -----------------------------
