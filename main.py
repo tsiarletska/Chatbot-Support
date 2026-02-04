@@ -349,7 +349,84 @@ class SheetsLogger:
             return False
 
 
+async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_q = update.message.text
+    user_id = update.effective_user.id
+    
+    # 1. Security & Index Checks
+    if user_id not in context.bot_data.get("verified_users", []):
+        await update.message.reply_text("🔒 Доступ обмежено.")
+        return
+    if not context.bot_data.get("index"):
+        await update.message.reply_text("⚠️ Індекс відсутній. Запустіть /ingest")
+        return
 
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+
+    try:
+        # 2. Query the Engine
+        # We use similarity_top_k=3 to get the 3 best chunks
+        query_engine = context.bot_data["index"].as_query_engine(
+        similarity_top_k=10,  
+        response_mode="compact",
+        node_postprocessors=[
+            SimilarityPostprocessor(similarity_cutoff=0.55) 
+        ])
+        response = query_engine.query(user_q)
+        
+        # 3. Get the AI's Text Answer
+        ai_text = str(response).strip()
+        
+        # ---------------------------------------------------------
+        # 4. PROGRAMMATIC SOURCE APPENDING (The Fix)
+        # ---------------------------------------------------------
+        # We extract filenames directly from the nodes the AI used.
+        found_sources = set()
+        
+        for node in response.source_nodes:
+            # Check metadata for file_name
+            file_name = node.node.metadata.get("file_name", None)
+            
+            # If you have specific URLs in metadata, grab them here too
+            # url = node.node.metadata.get("url", None) 
+            
+            if file_name:
+                found_sources.add(file_name)
+
+        # 5. Format the Final Message
+        final_response = ai_text
+
+        if found_sources:
+            links_text = "\n".join([f"📄 {name}" for name in found_sources])
+            final_response +=f"\n\n🔗 **Джерела:**\n{links_text}"
+        else:
+            # If low confidence/no sources found
+            final_response += "\n\n⚠️ (Джерело не визначено автоматично)"
+
+        # ---------------------------------------------------------
+
+        await update.message.reply_text(final_response, parse_mode="Markdown")
+        
+        # Log interaction (Keep your existing logger logic)
+        sheets_logger = context.bot_data.get("sheets_logger")
+        if sheets_logger:
+            row_number = sheets_logger.log_interaction(
+                user_id, "User", user_q, final_response
+            )
+            if row_number: context.user_data['last_interaction_row'] = row_number
+
+        # Rating Buttons
+        keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
+        await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    except Exception as e:
+        print(f"❌ Error: {e}", flush=True)
+        await update.message.reply_text("Вибачте, сталася помилка.")
+
+
+
+
+'''
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_q = update.message.text
     user_id = update.effective_user.id
@@ -448,6 +525,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # 6. Show Rating Buttons
     keyboard = [[InlineKeyboardButton(f"{i}⭐", callback_data=f"rate_{i}") for i in range(1, 6)]]
     await update.message.reply_text("Оцініть відповідь:", reply_markup=InlineKeyboardMarkup(keyboard))
+'''
 
 async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Admin command to rebuild the knowledge base."""
