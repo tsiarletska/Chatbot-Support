@@ -39,6 +39,7 @@ warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 warnings.filterwarnings("ignore", category=FutureWarning, module="llama_index.llms.gemini")
 warnings.filterwarnings("ignore", category=DeprecationWarning) # Suppress deprecation warnings
 from ingest_service import rebuild_index, SYSTEM_PROMPT # Import the prompt here!
+from links_mapping import get_link_for_file
 
 load_dotenv()
 
@@ -397,11 +398,12 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         final_response = ai_text
 
         if found_sources:
-            links_text = "\n".join([f"📄 {name}" for name in found_sources])
-            final_response +=f"\n\n🔗 **Джерела:**\n{links_text}"
+            # This now calls the function imported from links_mapping.py
+            links_html = "\n".join([f"🔗 {get_link_for_file(name)}" for name in found_sources])
+            
+            final_response += f"\n\n<b>Джерела:</b>\n{links_html}"
         else:
-            # If low confidence/no sources found
-            final_response += "\n\n⚠️ (Джерело не визначено автоматично)"
+            final_response += "\n\n<i>(Джерело не визначено автоматично)</i>"
 
         # ---------------------------------------------------------
 
