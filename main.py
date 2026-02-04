@@ -104,11 +104,10 @@ def load_or_build_index():
 '''
 
 def load_or_build_index():
-    print("🔄 Connecting to Pinecone...") # Debug print
-    
+    print("🔄 Connecting to Pinecone...", flush=True) # flush=True forces logs to show
     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
-        print("❌ Error: Missing API keys.")
-        sys.exit(1)
+        print("❌ Error: Missing API keys.", flush=True)
+        return None
 
     # Setup Models
     Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004", api_key=GEMINI_API_KEY)
@@ -116,41 +115,32 @@ def load_or_build_index():
         model="models/gemini-2.5-flash-lite", 
         api_key=GEMINI_API_KEY, 
         system_prompt=SYSTEM_PROMPT, 
-        temperature=0
-    )
+        temperature=0)
 
     try:
-        # Connect to Pinecone
+        # Connect Pinecone
         pc = Pinecone(api_key=PINECONE_API_KEY)
         
-        # 1. CHECK IF INDEX EXISTS FIRST
-        # This prevents the hang if the index is missing
+        # --- THE FIX: Check if index exists first ---
         existing_indexes = [i.name for i in pc.list_indexes()]
-        print(f"👀 Found indexes: {existing_indexes}")
-
         if PINECONE_INDEX_NAME not in existing_indexes:
-            print(f"⚠️ Index '{PINECONE_INDEX_NAME}' not found in your Pinecone account.")
-            print("🚀 Bot will start, but you MUST run /ingest to create it.")
-            return None
+            print(f"⚠️ Index '{PINECONE_INDEX_NAME}' not found. Bot starting in maintenance mode.", flush=True)
+            return None # Return None instead of crashing
+        # --------------------------------------------
 
-        # 2. IF EXISTS, LOAD IT
         pinecone_index = pc.Index(PINECONE_INDEX_NAME)
         vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
         storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
-        # 3. CHECK STATS
         stats = pinecone_index.describe_index_stats()
-        print(f"📊 Index Stats: {stats}")
-        
         if stats.total_vector_count == 0:
-            print("⚠️ Index is empty! Please run /ingest in Telegram.")
-        else:
-            print("✅ Index loaded successfully.")
-
+            print("⚠️ Index is empty! Please run /ingest.", flush=True)
+        
+        print("✅ Index loaded.", flush=True)
         return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
-
+        
     except Exception as e:
-        print(f"❌ Critical Error connecting to Pinecone: {e}")
+        print(f"❌ Error in load_or_build_index: {e}", flush=True)
         return None
 
 # -----------------------------
@@ -483,7 +473,7 @@ async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await status_msg.edit_text(f"❌ Помилка під час оновлення: {str(e)}")
 
-
+'''
 def main():
     if not TELEGRAM_TOKEN:
         raise RuntimeError("Missing TELEGRAM_TOKEN.")
@@ -532,4 +522,51 @@ def main():
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
 
     print("🤖 Bot is live!")
+    application.run_polling()
+'''
+
+
+def main():
+    print("🚀 Starting Bot...", flush=True)
+    if not TELEGRAM_TOKEN:
+        raise RuntimeError("Missing TELEGRAM_TOKEN.")
+
+    # 1. Load Resources
+    index = load_or_build_index()
+
+    if index is None:
+        print("⚠️ Bot started without index. You MUST run /ingest to fix this.", flush=True)
+        # We do NOT return here. We continue so the bot comes online.
+
+    # 2. Initialize Logger
+    try:
+        sheets_logger = SheetsLogger()
+        print("✅ Google Sheets logger initialized", flush=True)
+    except Exception as e:
+        print(f"⚠️ Could not initialize Sheets logger: {e}", flush=True)
+        sheets_logger = None
+
+    # 3. Build Application
+    application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    
+    # 4. Initialize Bot Data
+    # We assign 'index' even if it is None. The ingest command will update this later.
+    application.bot_data["index"] = index 
+    application.bot_data["sheets_logger"] = sheets_logger
+    application.bot_data["conversations"] = defaultdict(list)
+    application.bot_data["verified_users"] = [] 
+    
+    print("✅ Bot data initialized.", flush=True)
+
+    # 5. Register Handlers
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("ingest", ingest_command))
+    application.add_handler(MessageHandler(filters.CONTACT, handle_contact))
+    
+    from telegram.ext import CallbackQueryHandler 
+    application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
+
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
+
+    print("🤖 Bot is live!", flush=True)
     application.run_polling()
