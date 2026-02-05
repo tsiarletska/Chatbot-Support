@@ -328,21 +328,21 @@ CLICKUP_LINKS = {
     "faq_general12.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13752",
         "General12"),
-    "faq_general13": (
+    "faq_general13.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13812",
         "General13"),
-    "faq_general14": (
+    "faq_general14.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13872",
         "General14"),
-    "faq_general15": (
+    "faq_general15.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76732",
         "General15"),
-    "faq_general16": (
+    "faq_general16.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76772"),
-    "faq_general17": (
+    "faq_general17.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76792",
         "General17"),
-    "faq_general18": (
+    "faq_general18.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76832",
         "General18"),
     # faq/other folder

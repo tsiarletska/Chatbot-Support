@@ -359,6 +359,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for node in response.source_nodes:
             file_name = node.node.metadata.get("file_name", None)
             score = node.score if node.score else 0
+            print(f"📄 Node File: {node.node.metadata.get('file_name')} | Score: {node.score}", flush=True)
             
             # Logic: If file exists and we haven't listed it yet
             if file_name and file_name not in seen_files:
