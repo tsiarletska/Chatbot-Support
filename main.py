@@ -278,7 +278,7 @@ class SheetsLogger:
         """Create headers if sheet is empty"""
         try:
             if not self.sheet.row_values(1):
-                headers = ['N', 'Date', 'Time', 'User ID', 'Username', 'Question', 'Answer', 'Rating', 'Feedback']
+                headers = ['N', 'Date', 'Time', 'User ID', 'Username', 'Question', 'Answer', 'Rating']
                 self.sheet.append_row(headers)
                 print("✅ Sheet headers initialized")
         except Exception as e:
@@ -306,9 +306,8 @@ class SheetsLogger:
                 # username or "N/A",
                 "null",
                 question,
-                answer[:500],  # Truncate long answers
-                "",  # Rating (empty initially)
-                ""   # Feedback (empty initially)
+                answer,  # Truncate long answers
+                ""  # Rating (empty initially)  # Feedback (empty initially)
             ]
             
             self.sheet.append_row(row_data)
@@ -627,57 +626,6 @@ async def ingest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await status_msg.edit_text(f"❌ Помилка під час оновлення: {str(e)}")
 
-'''
-def main():
-    if not TELEGRAM_TOKEN:
-        raise RuntimeError("Missing TELEGRAM_TOKEN.")
-
-    # 1. Load Resources
-    index = load_or_build_index()
-
-    if index is None:
-        print("⚠️ Bot started without index. Add files to ./data and restart.")
-        # return
-
-    # 2. Initialize Logger
-    try:
-        sheets_logger = SheetsLogger()
-        print("✅ Google Sheets logger initialized")
-    except Exception as e:
-        print(f"⚠️ Could not initialize Sheets logger: {e}")
-        sheets_logger = None
-
-    # 3. Build Application (ONLY ONCE!)
-    application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
-    
-    # 4. Initialize Bot Data
-    application.bot_data["index"] = index
-    application.bot_data["sheets_logger"] = sheets_logger
-    application.bot_data["conversations"] = defaultdict(list)
-    application.bot_data["verified_users"] = [] # Initialize empty list for auth
-    
-    print("✅ Bot data initialized:")
-    print(f"   - Index: {application.bot_data.get('index') is not None}")
-    print(f"   - Sheets logger: {application.bot_data.get('sheets_logger') is not None}")
-
-    # 5. Register Handlers
-    
-    # A. Commands & Auth
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("ingest", ingest_command))
-    application.add_handler(MessageHandler(filters.CONTACT, handle_contact)) # Auth Handler
-    
-    # B. Interactive Elements
-    # (Move import to top of file if possible, but works here too)
-    from telegram.ext import CallbackQueryHandler 
-    application.add_handler(CallbackQueryHandler(handle_rating, pattern="^rate_"))
-
-    # C. General Messages (MUST BE LAST)
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
-
-    print("🤖 Bot is live!")
-    application.run_polling()
-'''
 
 
 def main():
