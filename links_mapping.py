@@ -272,16 +272,117 @@ CLICKUP_LINKS = {
     "cu_call.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59072",
         "Як створити дзвінок"),
+    # faq/project folder
+    "faq_project1.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13792",
+        "Project FAQ1"),
+    "faq_project2.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13832",
+        "Project FAQ2"),
+    "faq_project3.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13852",
+        "Project FAQ3"),
+    "faq_project4.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13892",
+        "Project FAQ4"),
+    "faq_project5.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76712",
+        "Project FAQ5"),
+    "faq_project6.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76812",
+        "Project FAQ6"),
+    # faq/general folder
+    "faq_general1.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13392",
+        "General1"),
+    "faq_general2.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13432",
+        "General2"),
+    "faq_general3.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13452",
+        "General3"),
+    "faq_general4.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13552",
+        "General4"),
+    "faq_general5.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13572",
+        "General5"),
+    "faq_general6.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13612", 
+        "General6"),
+    "faq_general7.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13632",
+        "General7"),
+    "faq_general8.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13652",
+        "General8"),
+    "faq_general9.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13672",
+        "General9"),
+    "faq_general10.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13692",
+        "General10"),
+    "faq_general11.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13732",
+        "General11"),
+    "faq_general12.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13752",
+        "General12"),
+    "faq_general13": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13812",
+        "General13"),
+    "faq_general14": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13872",
+        "General14"),
+    "faq_general15": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76732",
+        "General15"),
+    "faq_general16": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76772"),
+    "faq_general17": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76792",
+        "General17"),
+    "faq_general18": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76832",
+        "General18"),
+    # faq/other folder
+    "faq_other1.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-27092",
+        "Other1"),
+    "faq_other2.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59852",
+        "Other2"),
+    "faq_other3.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59872",
+        "Other3"),
+    "faq_other4.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59892",
+        "Other4"),
+    "faq_other5.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59912",
+        "Other5"),
+    "faq_other6.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59932",
+        "Other6"),
+    "faq_other7.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59952",
+        "Other7"),
+    "faq_other8.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-59972",
+        "Other8"),
+    "faq_other9.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76752",
+        "Other9"),
     # faq folder
-    "faq_general.md" : (
-        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
-        "FAQ"),
-    "faq_clockify.md" : (
-        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
-        "FAQ"),
-    "faq_project.md" : (
-        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
-        "FAQ"),
+    #"faq_general.md" : (
+        #"https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
+        #"FAQ"),
+    #"faq_clockify.md" : (
+        #"https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
+       # "FAQ"),
+    #"faq_project.md" : (
+       # "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
+      #  "FAQ"),
     "fsl.md" : (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
         "Trying to catch you")

@@ -1,3 +1,6 @@
 .env
 venv/
 *.json
+faq_clockify.md
+faq_general.md
+faq_project.md
