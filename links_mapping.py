@@ -130,10 +130,10 @@ CLICKUP_LINKS = {
     "hola.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2124",
         "Extensions"),
-    "urban_vpn_proxy.md": (
+    "urban_vpn.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2124",
         "Extensions"),
-    "tunnelbear.md": (
+    "tunnelbear_vpn.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2124",
         "Extensions"),
     # extensions/english_text

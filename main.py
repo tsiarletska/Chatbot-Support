@@ -83,7 +83,7 @@ def load_or_build_index():
         model="models/gemini-2.5-flash-lite", 
         api_key=GEMINI_API_KEY, 
         system_prompt=SYSTEM_PROMPT, 
-        temperature=1)
+        temperature=0)
 
     try:
         # Connect Pinecone
