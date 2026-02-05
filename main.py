@@ -367,8 +367,9 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         # 3. Query Engine
         query_engine = context.bot_data["index"].as_query_engine(
-            similarity_top_k=5, # Increased context
-            response_mode="compact"
+            similarity_top_k=10, # Increased context
+            response_mode="compact",
+            node_postprocessors=[SimilarityPostprocessor(similarity_cutoff=0.55)]
         )
         response = query_engine.query(user_q)
         
@@ -378,11 +379,28 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ai_text = ai_text.replace("<", "&lt;").replace(">", "&gt;")
         
         # 5. PROGRAMMATIC SOURCE APPENDING
-        found_sources = set()
+        #found_sources = set()
+        #for node in response.source_nodes:
+           # file_name = node.node.metadata.get("file_name", None)
+           # if file_name:
+           #     found_sources.add(file_name)
+
+        found_sources = []
+        seen_files = set() # To avoid duplicates
+
+        # response.source_nodes is already sorted by score (highest first)
         for node in response.source_nodes:
             file_name = node.node.metadata.get("file_name", None)
-            if file_name:
-                found_sources.add(file_name)
+            score = node.score if node.score else 0
+            
+            # Logic: If file exists and we haven't listed it yet
+            if file_name and file_name not in seen_files:
+                found_sources.append(file_name)
+                seen_files.add(file_name)
+                
+                # STOP if we already found 3 unique sources
+                if len(found_sources) >= 3:
+                    break
 
         # 6. Format Final Response
         final_response = ai_text
