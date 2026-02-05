@@ -70,39 +70,6 @@ print(f"🔒 Loaded {len(ADMIN_IDS)} Admin IDs.")
 # ---------------------------------------------------------
 # 2. STARTUP: Load or Build Index
 # ---------------------------------------------------------
-'''
-def load_or_build_index():
-    if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
-        print("❌ Error: Missing API keys.")
-        sys.exit(1)
-
-    # Setup Models
-    Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004", api_key=GEMINI_API_KEY)
-    Settings.llm = Gemini(
-        model="models/gemini-2.5-flash-lite", 
-        api_key=GEMINI_API_KEY, 
-        system_prompt=SYSTEM_PROMPT, 
-        temperature=0)
-
-    # Connect Pinecone
-    pc = Pinecone(api_key=PINECONE_API_KEY)
-    pinecone_index = pc.Index(PINECONE_INDEX_NAME)
-    vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
-    storage_context = StorageContext.from_defaults(vector_store=vector_store)
-
-    # Check Empty
-    try:
-        stats = pinecone_index.describe_index_stats()
-        if stats.total_vector_count == 0:
-            print("⚠️ Index is empty! Please run /ingest in Telegram.")
-            # Повертаємо пустий об'єкт, щоб бот запустився
-            return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
-        else:
-            print("✅ Index loaded.")
-            return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
-    except Exception:
-        return None
-'''
 
 def load_or_build_index():
     print("🔄 Connecting to Pinecone...", flush=True) # flush=True forces logs to show
@@ -116,7 +83,7 @@ def load_or_build_index():
         model="models/gemini-2.5-flash-lite", 
         api_key=GEMINI_API_KEY, 
         system_prompt=SYSTEM_PROMPT, 
-        temperature=0)
+        temperature=1)
 
     try:
         # Connect Pinecone
