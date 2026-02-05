@@ -47,7 +47,7 @@ CLICKUP_LINKS = {
     "rt_pm.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-60612",
         "Таблиця відповідальності Project Manager"),
-    "kpi_of_researcher.md": (
+    "kpi_of_researchers.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-67632",
         "KPI of Researchers"),
     "rt_researcher.md": (
@@ -72,7 +72,7 @@ CLICKUP_LINKS = {
     "timekeeping_rules.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-19732",
         "Правила обліку часу"),
-    "member_salary_rate.md": (
+    "member_salary_rates.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-17892",
         "Member Salary Rates"),
     "salary_calculator.md": (
@@ -280,6 +280,9 @@ CLICKUP_LINKS = {
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
         "FAQ"),
     "faq_project.md" : (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
+        "FAQ"),
+    "fsl.md" : (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
         "FAQ")
 }
