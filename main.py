@@ -28,7 +28,6 @@ from llama_parse import LlamaParse
 from pathlib import Path
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery, Update
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
 import gspread
 from google.oauth2.service_account import Credentials

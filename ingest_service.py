@@ -8,7 +8,6 @@ from llama_index.embeddings.gemini import GeminiEmbedding
 from llama_index.llms.gemini import Gemini
 from llama_parse import LlamaParse
 import time
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
 load_dotenv()
 
