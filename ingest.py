@@ -25,7 +25,7 @@ def ingest():
     
     # Setup Embedding Model
     embed_model = GeminiEmbedding(
-        model_name="models/text-embedding-004", 
+        model_name="models/text-embedding-001", 
         api_key=GEMINI_API_KEY
     )
     Settings.embed_model = embed_model  # Ensure the embedding model is set globally

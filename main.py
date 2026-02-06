@@ -78,7 +78,7 @@ def load_or_build_index():
         return None
 
     # Setup Models
-    Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004", api_key=GEMINI_API_KEY)
+    Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-001", api_key=GEMINI_API_KEY)
     Settings.llm = Gemini(
         model="models/gemini-2.5-flash-lite", 
         api_key=GEMINI_API_KEY, 

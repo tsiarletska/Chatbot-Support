@@ -48,7 +48,7 @@ def rebuild_index():
 
     # 1. Setup Models
     Settings.embed_model = GeminiEmbedding(
-        model_name="models/text-embedding-004", 
+        model_name="models/text-embedding-001", 
         api_key=GEMINI_API_KEY
     )
     Settings.llm = Gemini(
