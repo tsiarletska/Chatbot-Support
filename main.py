@@ -28,6 +28,7 @@ from llama_parse import LlamaParse
 from pathlib import Path
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery, Update
+from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
 import gspread
 from google.oauth2.service_account import Credentials
@@ -78,12 +79,18 @@ def load_or_build_index():
         return None
 
     # Setup Models
-    Settings.embed_model = GeminiEmbedding(model_name="models/gemini-embedding-001", api_key=GEMINI_API_KEY)
-    Settings.llm = Gemini(
-        model="models/gemini-2.5-flash-lite", 
-        api_key=GEMINI_API_KEY, 
-        system_prompt=SYSTEM_PROMPT, 
-        temperature=0)
+    Settings.embed_model = HuggingFaceEmbedding(
+        model_name="intfloat/multilingual-e5-base",
+        # E5 models need these prefixes to understand the context
+        query_instruction="query: ",
+        text_instruction="passage: "
+    )
+    # Settings.embed_model = GeminiEmbedding(model_name="models/gemini-embedding-001", api_key=GEMINI_API_KEY)
+    # Settings.llm = Gemini(
+    #     model="models/gemini-2.5-flash-lite", 
+    #     api_key=GEMINI_API_KEY, 
+    #     system_prompt=SYSTEM_PROMPT, 
+    #     temperature=0)
 
     try:
         # Connect Pinecone

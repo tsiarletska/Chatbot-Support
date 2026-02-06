@@ -8,6 +8,7 @@ from llama_index.embeddings.gemini import GeminiEmbedding
 from llama_index.llms.gemini import Gemini
 from llama_parse import LlamaParse
 import time
+from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
 load_dotenv()
 
@@ -47,12 +48,20 @@ def rebuild_index():
     print("🚀 Starting Admin Ingestion...")
 
     # 1. Setup Models
-    Settings.embed_model = GeminiEmbedding(
-        model_name="models/gemini-embedding-001", 
-        api_key=GEMINI_API_KEY,
-        output_dimensionality = 768,
-        embed_batch_size=100
+    # Settings.embed_model = GeminiEmbedding(
+    #     model_name="models/gemini-embedding-001", 
+    #     api_key=GEMINI_API_KEY,
+    #     output_dimensionality = 768,
+    #     embed_batch_size=100
+    # )
+    Settings.embed_model = HuggingFaceEmbedding(
+        model_name="intfloat/multilingual-e5-base",
+        # E5 models need these prefixes to understand the context
+        query_instruction="query: ",
+        text_instruction="passage: "
     )
+
+
     Settings.llm = Gemini(
         model="models/gemini-2.5-flash-lite",
         api_key=GEMINI_API_KEY,
