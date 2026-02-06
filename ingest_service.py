@@ -48,19 +48,12 @@ def rebuild_index():
     print("🚀 Starting Admin Ingestion...")
 
     # 1. Setup Models
-    # Settings.embed_model = GeminiEmbedding(
-    #     model_name="models/gemini-embedding-001", 
-    #     api_key=GEMINI_API_KEY,
-    #     output_dimensionality = 768,
-    #     embed_batch_size=100
-    # )
-    Settings.embed_model = HuggingFaceEmbedding(
-        model_name="intfloat/multilingual-e5-base",
-        # E5 models need these prefixes to understand the context
-        query_instruction="query: ",
-        text_instruction="passage: "
+    Settings.embed_model = GeminiEmbedding(
+        model_name="models/gemini-embedding-001", 
+        api_key=GEMINI_API_KEY,
+        output_dimensionality = 768,
+        # embed_batch_size=100
     )
-
 
     Settings.llm = Gemini(
         model="models/gemini-2.5-flash-lite",
@@ -153,6 +146,48 @@ def rebuild_index():
         return None
 
     print(f"📄 Total documents loaded: {len(documents)}")
+    # ---------------------------------------------------------
+    # adding here slowing down
+
+    # 5. THE FIX: Manual Batching with Sleep
+    # Convert docs to nodes first
+    nodes = Settings.node_parser.get_nodes_from_documents(documents)
+    print(f"🧩 Split into {len(nodes)} text chunks.")
+
+    # We send 50 chunks per batch to be safe
+    BATCH_SIZE = 50
+    total_batches = len(nodes) // BATCH_SIZE + 1
+    
+    print(f"🚦 Starting throttled embedding (Max 4 req/min)...")
+
+    for i in range(0, len(nodes), BATCH_SIZE):
+        batch_nodes = nodes[i : i + BATCH_SIZE]
+        
+        if not batch_nodes:
+            continue
+            
+        print(f"   ⚡ Embedding Batch {i//BATCH_SIZE + 1}/{total_batches}...")
+        
+        # Manually get embeddings
+        texts = [n.get_content() for n in batch_nodes]
+        try:
+            embeddings = Settings.embed_model.get_text_embedding_batch(texts)
+            
+            # Attach embeddings to nodes
+            for node, embed in zip(batch_nodes, embeddings):
+                node.embedding = embed
+                
+        except Exception as e:
+            print(f"❌ Error embedding batch: {e}")
+            continue
+
+        # 🛑 SLEEP: The Secret Sauce
+        # We wait 15 seconds between batches to ensure we NEVER hit the limit
+        if i + BATCH_SIZE < len(nodes): 
+            print("   😴 Sleeping 15s to respect Google quota...")
+            time.sleep(15)
+    # section with teh slow down is over 
+    #  ---------------------------------------
 
     # 6. Build Index
     print("🧠 Creating embeddings and uploading to Pinecone...")
