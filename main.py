@@ -122,8 +122,8 @@ def load_or_build_index():
     # 👇 FIXED: Added output_dimensionality=768
     Settings.embed_model = GeminiEmbedding(
         model_name="models/gemini-embedding-001", 
-        api_key=GEMINI_API_KEY,
-        output_dimensionality=768  # <--- CRITICAL FIX
+        api_key=GEMINI_API_KEY
+        # output_dimensionality=768  # <--- CRITICAL FIX
     )
     
     Settings.llm = Gemini(
