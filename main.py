@@ -70,7 +70,7 @@ print(f"🔒 Loaded {len(ADMIN_IDS)} Admin IDs.")
 # ---------------------------------------------------------
 # 2. STARTUP: Load or Build Index
 # ---------------------------------------------------------
-
+'''
 def load_or_build_index():
     print("🔄 Connecting to Pinecone...", flush=True) # flush=True forces logs to show
     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
@@ -94,6 +94,53 @@ def load_or_build_index():
             print(f"⚠️ Index '{PINECONE_INDEX_NAME}' not found. Bot starting in maintenance mode.", flush=True)
             return None # Return None instead of crashing
         # --------------------------------------------
+
+        pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+        vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+        storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+        stats = pinecone_index.describe_index_stats()
+        if stats.total_vector_count == 0:
+            print("⚠️ Index is empty! Please run /ingest.", flush=True)
+        
+        print("✅ Index loaded.", flush=True)
+        return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+        
+    except Exception as e:
+        print(f"❌ Error in load_or_build_index: {e}", flush=True)
+        return None
+'''
+
+# main.py
+
+def load_or_build_index():
+    print("🔄 Connecting to Pinecone...", flush=True)
+    if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
+        print("❌ Error: Missing API keys.", flush=True)
+        return None
+
+    # 👇 FIXED: Added output_dimensionality=768
+    Settings.embed_model = GeminiEmbedding(
+        model_name="models/gemini-embedding-001", 
+        api_key=GEMINI_API_KEY,
+        output_dimensionality=768  # <--- CRITICAL FIX
+    )
+    
+    Settings.llm = Gemini(
+        model="models/gemini-2.5-flash-lite", 
+        api_key=GEMINI_API_KEY, 
+        system_prompt=SYSTEM_PROMPT, 
+        temperature=0
+    )
+
+    try:
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        
+        # Check index exists
+        existing_indexes = [i.name for i in pc.list_indexes()]
+        if PINECONE_INDEX_NAME not in existing_indexes:
+            print(f"⚠️ Index '{PINECONE_INDEX_NAME}' not found.", flush=True)
+            return None 
 
         pinecone_index = pc.Index(PINECONE_INDEX_NAME)
         vector_store = PineconeVectorStore(pinecone_index=pinecone_index)

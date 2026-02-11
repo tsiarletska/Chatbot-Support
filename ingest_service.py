@@ -50,7 +50,7 @@ def rebuild_index():
     Settings.embed_model = GeminiEmbedding(
         model_name="models/gemini-embedding-001", 
         api_key=GEMINI_API_KEY,
-        output_dimensionality = 768,
+        output_dimensionality = 768
         # embed_batch_size=100
     )
 
@@ -194,7 +194,8 @@ def rebuild_index():
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
     index = VectorStoreIndex.from_documents(
-        documents, 
+        nodes,
+        # documents, 
         storage_context=storage_context,
         show_progress=True
     )
