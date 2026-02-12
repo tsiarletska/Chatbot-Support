@@ -16,6 +16,7 @@ from llama_index.vector_stores.pinecone import PineconeVectorStore
 from llama_index.core import SimpleDirectoryReader, VectorStoreIndex, Settings, StorageContext
 from llama_index.llms.gemini import Gemini
 from llama_index.embeddings.gemini import GeminiEmbedding
+
 from llama_index.core.postprocessor import SimilarityPostprocessor
 from llama_index.core.node_parser import MarkdownNodeParser
 from telegram import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
@@ -112,7 +113,7 @@ def load_or_build_index():
 '''
 
 # main.py
-
+'''
 def load_or_build_index():
     print("🔄 Connecting to Pinecone...", flush=True)
     if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
@@ -124,6 +125,72 @@ def load_or_build_index():
         model_name="models/gemini-embedding-001", 
         api_key=GEMINI_API_KEY
         # output_dimensionality=768  # <--- CRITICAL FIX
+    )
+    
+    Settings.llm = Gemini(
+        model="models/gemini-2.5-flash-lite", 
+        api_key=GEMINI_API_KEY, 
+        system_prompt=SYSTEM_PROMPT, 
+        temperature=0
+    )
+
+    try:
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        
+        # Check index exists
+        existing_indexes = [i.name for i in pc.list_indexes()]
+        if PINECONE_INDEX_NAME not in existing_indexes:
+            print(f"⚠️ Index '{PINECONE_INDEX_NAME}' not found.", flush=True)
+            return None 
+
+        pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+        vector_store = PineconeVectorStore(pinecone_index=pinecone_index)
+        storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+        stats = pinecone_index.describe_index_stats()
+        if stats.total_vector_count == 0:
+            print("⚠️ Index is empty! Please run /ingest.", flush=True)
+        
+        print("✅ Index loaded.", flush=True)
+        return VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+        
+    except Exception as e:
+        print(f"❌ Error in load_or_build_index: {e}", flush=True)
+        return None
+'''
+
+class MGeminiEmbedding(GeminiEmbedding):
+    """
+    Custom wrapper to force 768 dimensions by slicing the 3072 vector.
+    """
+    def _get_text_embedding(self, text: str) -> list[float]:
+        vector = super().get_text_embedding(text)
+        return vector[:768]
+
+    def _get_text_embeddings(self, texts: list[str]) -> list[list[float]]:
+        vectors = super().get_text_embedding_batch(texts)
+        return [v[:768] for v in vectors]
+        
+    async def aget_text_embedding(self, text: str) -> list[float]:
+        vector = await super().aget_text_embedding(text)
+        return vector[:768]
+
+    def get_text_embedding_batch(self, texts: list[str], **kwargs) -> list[list[float]]:
+        vectors = super().get_text_embedding_batch(texts, **kwargs)
+        return [v[:768] for v in vectors]
+
+
+# 3. UPDATE THE FUNCTION
+def load_or_build_index():
+    print("🔄 Connecting to Pinecone...", flush=True)
+    if not all([GEMINI_API_KEY, PINECONE_API_KEY, LLAMA_CLOUD_API_KEY]):
+        print("❌ Error: Missing API keys.", flush=True)
+        return None
+
+    # 👇 USE THE CUSTOM CLASS (It creates 768 vectors for queries)
+    Settings.embed_model = MGeminiEmbedding(
+        model_name="models/gemini-embedding-001", 
+        api_key=GEMINI_API_KEY
     )
     
     Settings.llm = Gemini(
