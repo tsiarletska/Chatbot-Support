@@ -291,9 +291,15 @@ def rebuild_index():
         
         # Add filename to the text for better search
         for doc in documents:
-             # Just in case metadata is missing, we use a default
-             fname = doc.metadata.get('file_name', 'Unknown')
-             doc.text = f"FILE_NAME: {fname}\nCONTENT:\n{doc.text}"
+            fname = doc.metadata.get('file_name', 'Unknown')
+            # Get the current text
+            original_text = doc.get_content()
+            
+            # Create the new text
+            new_text = f"FILE_NAME: {fname}\nCONTENT:\n{original_text}"
+            
+            # Update using the setter method
+            doc.set_content(new_text)
              
     except Exception as e:
         print(f"❌ Error reading documents: {e}")
