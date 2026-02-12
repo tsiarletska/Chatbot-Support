@@ -281,35 +281,57 @@ def rebuild_index():
 
     # Recursive Load using SimpleDirectoryReader
     # This automatically finds files in subfolders
-    try:
-        reader = SimpleDirectoryReader(
-            input_dir=DATA_DIR,
-            file_extractor=file_extractor,
-            recursive=True  # 👈 Ensures we find files in nested folders
-        )
-        documents = reader.load_data()
-        
-        # Add filename to the text for better search
-        for doc in documents:
-            fname = doc.metadata.get('file_name', 'Unknown')
-            # Get the current text
-            original_text = doc.get_content()
+    print("📂 Reading files...")
+    documents = []
+    data_dir = Path(DATA_DIR)
+    
+    # Process PDFs with LlamaParse
+    pdf_files = list(data_dir.rglob("*.pdf"))
+    for pdf_file in pdf_files:
+        print(f"   🔄 Parsing PDF: {pdf_file.name}")
+        try:
+            docs = SimpleDirectoryReader(
+                input_files=[str(pdf_file)],
+                file_extractor={".pdf": parser}
+            ).load_data()
             
-            # Create the new text
-            new_text = f"FILE_NAME: {fname}\nCONTENT:\n{original_text}"
+            # CREATE NEW DOCUMENTS with modified text
+            for doc in docs:
+                new_text = f"FILE_NAME: {pdf_file.name}\nCONTENT:\n{doc.text}"
+                new_doc = Document(
+                    text=new_text,
+                    metadata={**doc.metadata, "file_name": pdf_file.name}
+                )
+                documents.append(new_doc)
             
-            # Update using the setter method
-            doc.set_content(new_text)
-             
-    except Exception as e:
-        print(f"❌ Error reading documents: {e}")
-        return None
+            print(f"   ✓ Loaded: {pdf_file.name}")
+        except Exception as e:
+            print(f"   ⚠️ Failed to parse {pdf_file.name}: {e}")
+    
+    # Process Markdown files
+    md_files = list(data_dir.rglob("*.md"))
+    for md_file in md_files:
+        try:
+            docs = SimpleDirectoryReader(input_files=[str(md_file)]).load_data()
+            
+            # CREATE NEW DOCUMENTS with modified text
+            for doc in docs:
+                new_text = f"FILE_NAME: {md_file.name}\nCONTENT:\n{doc.text}"
+                new_doc = Document(
+                    text=new_text,
+                    metadata={**doc.metadata, "file_name": md_file.name}
+                )
+                documents.append(new_doc)
+            
+            print(f"   ✓ Loaded: {md_file.name}")
+        except Exception as e:
+            print(f"   ⚠️ Failed to load {md_file.name}: {e}")
 
     if not documents:
-        print("❌ No documents found in ./data folder.")
+        print("❌ No documents found")
         return None
 
-    print(f"📄 Processing {len(documents)} documents...")
+    print(f"📄 Total documents loaded: {len(documents)}")
 
     # 5. Ingest (Using the Matryoshka Embedder)
     print("🧠 Generating Embeddings (Sliced to 768) & Uploading...")
