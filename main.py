@@ -159,26 +159,36 @@ def load_or_build_index():
         return None
 '''
 
+# 👇 REPLACE THE OLD CLASS WITH THIS ONE
 class MGeminiEmbedding(GeminiEmbedding):
     """
-    Custom wrapper to force 768 dimensions by slicing the 3072 vector.
+    Forces Gemini embeddings to be 768 dimensions by slicing the 3072 vector.
     """
-    def _get_text_embedding(self, text: str) -> list[float]:
+    # 1. Standard Text Embedding (Public Method)
+    def get_text_embedding(self, text: str) -> list[float]:
         vector = super().get_text_embedding(text)
         return vector[:768]
 
-    def _get_text_embeddings(self, texts: list[str]) -> list[list[float]]:
-        vectors = super().get_text_embedding_batch(texts)
+    # 2. Batch Text Embeddings (Public Method)
+    def get_text_embedding_batch(self, texts: list[str], **kwargs) -> list[list[float]]:
+        # We let the parent handle the API call entirely
+        vectors = super().get_text_embedding_batch(texts, **kwargs)
+        # We just slice the result
         return [v[:768] for v in vectors]
+
+    # 3. Query Embedding (Public Method)
+    def get_query_embedding(self, query: str) -> list[float]:
+        vector = super().get_query_embedding(query)
+        return vector[:768]
         
+    # 4. Async Support (Public Methods)
     async def aget_text_embedding(self, text: str) -> list[float]:
         vector = await super().aget_text_embedding(text)
         return vector[:768]
-
-    def get_text_embedding_batch(self, texts: list[str], **kwargs) -> list[list[float]]:
-        vectors = super().get_text_embedding_batch(texts, **kwargs)
-        return [v[:768] for v in vectors]
-
+        
+    async def aget_query_embedding(self, query: str) -> list[float]:
+        vector = await super().aget_query_embedding(query)
+        return vector[:768]
 
 # 3. UPDATE THE FUNCTION
 def load_or_build_index():
