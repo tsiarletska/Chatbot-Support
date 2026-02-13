@@ -10,6 +10,9 @@ CLICKUP_LINKS = {
     "about_team.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-64012",
         "Meet the Team"),
+    "meet_the_team.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-64012",
+        "Meet the Team"),
     "feedback.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-25332",
         "Leave and Check the Feedback"),
@@ -124,7 +127,7 @@ CLICKUP_LINKS = {
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-27092",
         "Linkedin Sales Navigator: як користуватися?"),
     # extenshions/vpn
-    "browsec.md": (
+    "browsec_vpn.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2124",
         "Extensions"),
     "hola.md": (
@@ -345,6 +348,12 @@ CLICKUP_LINKS = {
     "faq_general18.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76832",
         "General18"),
+    "faq_general19.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-78192",
+        "General19"),
+    "faq_general20.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-78632",
+        "General20"),
     # faq/other folder
     "faq_other1.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-27092",
@@ -373,6 +382,13 @@ CLICKUP_LINKS = {
     "faq_other9.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76752",
         "Other9"),
+    "faq_other10.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13872",
+        "Other10"),
+    "faq_other11.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-67072",
+        "Other11"),
+
     # faq folder
     #"faq_general.md" : (
         #"https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
