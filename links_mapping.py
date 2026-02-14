@@ -388,6 +388,9 @@ CLICKUP_LINKS = {
     "faq_other11.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-67072",
         "Other11"),
+    "faq_other12.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-78692",
+        "Other12"),
 
     # faq folder
     #"faq_general.md" : (
