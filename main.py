@@ -332,7 +332,7 @@ class SheetsLogger:
             authorized_numbers = staff_sheet.col_values(3) 
             
             # Clean the input phone (remove + if present)
-            clean_phone = str(phone_number).replace("+", "")
+            clean_phone = str(phone_number).strip().replace("+", "").replace("-", "").replace(" ", "")
             
             return clean_phone in authorized_numbers
         except Exception as e:
