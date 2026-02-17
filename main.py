@@ -391,7 +391,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 seen_files.add(file_name)
                 
                 # STOP if we already found 3 unique sources
-                if len(found_sources) >= 10:
+                if len(found_sources) >= 3:
                     break
 
         # 6. Format Final Response
