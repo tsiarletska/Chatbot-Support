@@ -42,6 +42,8 @@ warnings.filterwarnings("ignore", category=DeprecationWarning) # Suppress deprec
 from ingest_service import rebuild_index, SYSTEM_PROMPT # Import the prompt here!
 from links_mapping import get_link_for_file
 
+from llama_index.core import PromptTemplate
+
 load_dotenv()
 
 # for the memory
@@ -55,6 +57,36 @@ LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")
 
 DATA_DIR = "./data"
 PINECONE_INDEX_NAME = "hr-bot"
+
+
+QA_PROMPT_TMPL = (
+    "ROLE: You are an expert HR Assistant. Your goal is to provide accurate information based ONLY on the provided context.\n\n"
+    
+    "LANGUAGE & STYLE:\n"
+    "- ALWAYS respond EXCLUSIVELY in Ukrainian.\n"
+    "- Keep the response concise: maximum 5 short sentences.\n"
+    "- Tone: Professional, helpful, and direct.\n\n"
+    
+    "FORMATTING RULES:\n"
+    "- Use a simple dash '-' for lists. Do NOT use numbered lists (1, 2, 3).\n"
+    "- Do NOT use bold (**text**) or italics (*text*) inside list items.\n"
+    "- Each list item must be on a new line.\n\n"
+    
+    "CONSTRAINTS (GROUNDING):\n"
+    "- Use ONLY the provided context. Do not use outside knowledge.\n"
+    "- IF the information is not found in the context, you MUST respond with EXACTLY this phrase: "
+    "'На жаль, я не маю інформації для відповіді на це питання. Зверніться до внутрішніх інструкцій або до відповідальної особи.'\n\n"
+    
+    "Context information is below.\n"
+    "---------------------\n"
+    "{context_str}\n"
+    "---------------------\n"
+    "Given the context information and not prior knowledge, answer the query.\n"
+    "Query: {query_str}\n"
+    "Answer: "
+)
+
+QA_PROMPT = PromptTemplate(QA_PROMPT_TMPL)
 
 
 admin_env = os.getenv("ADMIN_IDS", "")
@@ -360,6 +392,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         query_engine = context.bot_data["index"].as_query_engine(
             similarity_top_k=10, # Increased context
             response_mode="compact",
+            text_qa_template=QA_PROMPT,
             node_postprocessors=[SimilarityPostprocessor(similarity_cutoff=0.55)]
         )
         response = query_engine.query(user_q)
