@@ -404,7 +404,7 @@ CLICKUP_LINKS = {
       #  "FAQ"),
     "fsl.md" : (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-13312",
-        "Trying to catch you")
+        "FAQ")
 }
 
 '''
