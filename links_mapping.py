@@ -149,7 +149,7 @@ CLICKUP_LINKS = {
     "chatgpt.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2124",
         "Extensions"),
-    "google_translate.md": (
+    "googletranslate.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2124",
         "Extensions"),
     "language_tool.md": (
