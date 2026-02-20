@@ -59,6 +59,14 @@ CLICKUP_LINKS = {
     "wd_researcher.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-60532",
         "Посадова інструкція Researcher"),
+    "rt_tc.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-68892", 
+        "Таблиця відповідальності Training Coordinator"
+    ), 
+    "wd_tc.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-68872", 
+        "Посадова інструкція Training Coordinator"
+    ),
     # employee handbook folder
     "1st_week_plan.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-57912",
