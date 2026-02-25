@@ -96,6 +96,12 @@ CLICKUP_LINKS = {
     "apollo_video.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2284",
         "Resources"),
+    "bandicamp.md": (
+        "https://www.bandicam.com/", 
+        "Bandicamp"),
+    "chatbot.md": (
+        "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-76852", 
+        "Chatbot"),
     "hunter.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2284",
         "Resources"),
@@ -112,7 +118,7 @@ CLICKUP_LINKS = {
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2184",
         "Resources"),
     # clokify.md - no link in the file!
-    "clokify_video.md": (
+    "clockify_video.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-1964",
         "CLOCKIFY"),
     "faststone.md": (
@@ -128,6 +134,9 @@ CLICKUP_LINKS = {
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2184",
         "Робота із комп'ютером та файлами"),
     # monosnap.md - no link in the file! - could not found this info in clickup
+    "monosnap.md": (
+        "https://apps.apple.com/us/app/monosnap-screenshot-editor/id540348655?mt=12",
+        "Monosnap"),
     "spruler.md": (
         "https://app.clickup.com/9002062086/v/dc/8c91486-11232/8c91486-2184",
         "Робота із комп'ютером та файлами"),
