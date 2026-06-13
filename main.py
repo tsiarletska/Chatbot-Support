@@ -379,6 +379,12 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if user_id not in context.bot_data.get("verified_users", []):
         await update.message.reply_text("🔒 Доступ обмежено.")
         return
+
+    if os.getenv("MAINTENANCE_MODE") == "True":
+        await update.message.reply_text(
+            "💬 Чатбот тимчасово недоступний."
+        )
+        return
     
     # 2. Index Check
     if not context.bot_data.get("index"):
